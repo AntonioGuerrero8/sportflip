@@ -782,12 +782,6 @@
       font-size: 0.88rem;
     }
   </style>
-<meta name="theme-color" content="#0b1117">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sportflit">
-<link rel="manifest" href='data:application/manifest+json,{"name":"Sportflit","short_name":"Sportflit","start_url":".","scope":".","display":"standalone","background_color":"#0b1117","theme_color":"#0b1117"}'>
 </head>
 <body>
 
@@ -3635,6 +3629,114 @@
       }
 
       render();
+    })();
+  </script>
+<script>
+    (function () {
+      "use strict";
+
+      const FIREBASE_CONFIG = {
+        apiKey: "",
+        authDomain: "sportflip-cb28f.firebaseapp.com",
+        databaseURL: "https://sportflip-cb28f-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "sportflip-cb28f",
+        storageBucket: "sportflip-cb28f.appspot.com",
+        messagingSenderId: "",
+        appId: ""
+      };
+
+      const RTDB_URL = FIREBASE_CONFIG.databaseURL.replace(/\/+$/, "") + "/sportflitState.json";
+      let applyingRemote = false;
+
+      function updateSyncBadge(text, isLive) {
+        const badge = document.getElementById("syncStatusBadge");
+        if (!badge) return;
+        badge.textContent = text;
+        badge.className = isLive ? "sync-badge live" : "sync-badge offline";
+      }
+
+      function readLocalState() {
+        try {
+          const raw = localStorage.getItem("sportflit_v1");
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function writeLocalAndRefresh(nextData) {
+        if (!nextData || typeof nextData !== "object") return;
+        applyingRemote = true;
+        try {
+          localStorage.setItem("sportflit_v1", JSON.stringify(nextData));
+        } catch (e) {}
+        window.dispatchEvent(new Event("storage"));
+        setTimeout(function () {
+          applyingRemote = false;
+        }, 120);
+      }
+
+      function pushCurrentState() {
+        if (applyingRemote) return;
+        const current = readLocalState();
+        if (!current) return;
+
+        fetch(RTDB_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(current)
+        })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            updateSyncBadge("Sincronizado", true);
+          })
+          .catch(function () {
+            updateSyncBadge("Guardado local", false);
+          });
+      }
+
+      const _setItem = localStorage.setItem.bind(localStorage);
+      localStorage.setItem = function (key, value) {
+        _setItem(key, value);
+        if (key === "sportflit_v1" && !applyingRemote) {
+          pushCurrentState();
+        }
+      };
+
+      fetch(RTDB_URL)
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (remoteData) {
+          if (remoteData && typeof remoteData === "object") {
+            writeLocalAndRefresh(remoteData);
+          } else {
+            pushCurrentState();
+          }
+          updateSyncBadge("Tiempo real activo", true);
+        })
+        .catch(function () {
+          updateSyncBadge("Modo local", false);
+        });
+
+      if (typeof EventSource !== "undefined") {
+        try {
+          const stream = new EventSource(RTDB_URL);
+          stream.addEventListener("put", function (ev) {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (!msg || msg.path !== "/") return;
+              const currentRaw = JSON.stringify(readLocalState() || {});
+              const nextRaw = JSON.stringify(msg.data || {});
+              if (msg.data && nextRaw !== currentRaw) {
+                writeLocalAndRefresh(msg.data);
+              }
+              updateSyncBadge("Tiempo real activo", true);
+            } catch (err) {}
+          });
+          stream.onerror = function () {
+            updateSyncBadge("Reconectando...", false);
+          };
+        } catch (e) {}
+      }
     })();
   </script>
 </body>
