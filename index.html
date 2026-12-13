@@ -37,7 +37,7 @@
       --radius-sm: 10px;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -122,10 +122,35 @@
       color: var(--emerald);
     }
 
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+    }
+
+    .sync-badge.live {
+      background: var(--emerald-bg);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+
+    .sync-badge.offline {
+      background: var(--amber-bg);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+    }
+
     .header-actions {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     /* ==========================================================================
@@ -368,7 +393,7 @@
 
     .badge-teal {
       background: var(--teal-bg);
-      border-color: rgba(20, 184, 166, 0.45);
+      border-color: rgba(20, 184, 166, 0.55);
       color: #5eead4;
     }
 
@@ -396,11 +421,13 @@
       flex-direction: column;
       justify-content: space-between;
       gap: 12px;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
     }
 
-    .stock-card.is-sold {
-      opacity: 0.76;
-      border-color: rgba(244, 63, 94, 0.35);
+    .stock-card.is-vinted {
+      border-color: rgba(20, 184, 166, 0.7);
+      background: linear-gradient(180deg, rgba(20, 184, 166, 0.08) 0%, var(--bg-card) 48%);
+      box-shadow: inset 3px 0 0 var(--teal), 0 0 0 1px rgba(20, 184, 166, 0.18);
     }
 
     .stock-top {
@@ -442,6 +469,16 @@
       font-weight: 700;
       text-align: center;
       padding: 4px;
+      flex-shrink: 0;
+    }
+
+    .sale-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 9px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
       flex-shrink: 0;
     }
 
@@ -797,6 +834,7 @@
           <div class="cash-pill-label">Caja común</div>
           <div id="headerCashValue" class="cash-pill-val tabular">0,00 €</div>
         </div>
+        <span id="syncStatusBadge" class="sync-badge offline">Modo local</span>
       </div>
 
       <div class="header-actions">
@@ -1013,9 +1051,9 @@
       <div class="card-dark" style="margin-bottom:12px; border-color:rgba(168,85,247,0.45); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
         <div>
           <div style="font-size:0.84rem; font-weight:800; color:#e9d5ff;">Paquete Oopbuy 0082800082909727116521</div>
-          <div style="font-size:0.74rem; color:var(--text-muted);">Precarga las 15 líneas (18 uds, 8.151 g), envío 124 € prorrateado por peso real, descripciones limpias, tallas y fotos.</div>
+          <div style="font-size:0.74rem; color:var(--text-muted);">Precarga el lote de ejemplo con envío prorrateado por peso real, descripciones limpias, tallas y fotos.</div>
         </div>
-        <button type="button" class="btn btn-purple" id="btnLoadScreenshotParcel">Cargar lote de capturas (15 líneas / 18 uds)</button>
+        <button type="button" class="btn btn-purple" id="btnLoadScreenshotParcel">Cargar lote de capturas</button>
       </div>
 
       <div class="grid-3">
@@ -1297,7 +1335,7 @@
         const base = getEmptyState();
         if (!raw || typeof raw !== "object") return base;
         base.cajaComun = round2(Number(raw.cajaComun) || 0);
-        base.prendas = Array.isArray(raw.prendas) ? raw.prendas : [];
+        base.prendas = Array.isArray(raw.prendas) ? raw.prendas.filter(function (p) { return !p.sold; }) : [];
         base.pedidos = Array.isArray(raw.pedidos) ? raw.pedidos : [];
         base.ventas = Array.isArray(raw.ventas) ? raw.ventas : [];
         base.comprasSocios = Array.isArray(raw.comprasSocios) ? raw.comprasSocios : [];
@@ -1579,7 +1617,7 @@
             num: "23"
           });
         }
-        if (cat === "Sudaderas / Chaquetas" || lower.indexOf("cremallera") !== -1 || lower.indexOf("half") !== -1 || lower.indexOf("sudadera") !== -1) {
+        if (cat === "Sudaderas / Chaquetas" || lower.indexOf("cremallera") !== -1 || lower.indexOf("half") !== -1) {
           return generateGarmentThumb({
             kind: "halfzip",
             primary: "#eab308",
@@ -1587,15 +1625,13 @@
             accent: "#eab308"
           });
         }
-        if (cat === "Chándales / Conjuntos" || lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1 || lower.indexOf("conjunto") !== -1) {
-          let primary = "#1e293b";
-          let secondary = "#10b981";
-          let accent = "#ffffff";
-          if (lower.indexOf("blanco") !== -1) { primary = "#f8fafc"; secondary = "#064e3b"; accent = "#10b981"; }
-          else if (lower.indexOf("granate") !== -1) { primary = "#9f1239"; secondary = "#1e3a8a"; accent = "#38bdf8"; }
-          else if (lower.indexOf("verde") !== -1) { primary = "#065f46"; secondary = "#022c22"; accent = "#f472b6"; }
-          else if (lower.indexOf("rosa") !== -1 || lower.indexOf("negra") !== -1) { primary = "#18181b"; secondary = "#09090b"; accent = "#ec4899"; }
-          return generateGarmentThumb({ kind: "tracksuit", primary: primary, secondary: secondary, accent: accent });
+        if (cat === "Chándales / Conjuntos" || lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1) {
+          return generateGarmentThumb({
+            kind: "tracksuit",
+            primary: "#065f46",
+            secondary: "#022c22",
+            accent: "#f472b6"
+          });
         }
 
         let primary = "#1e3a8a";
@@ -1714,7 +1750,7 @@
           document.getElementById("itemTargetPrice").value = item.targetPrice != null ? item.targetPrice : "";
           document.getElementById("itemMinPrice").value = item.minPrice != null ? item.minPrice : "";
           document.getElementById("itemManager").value = item.manager || "Trasmallo";
-          document.getElementById("itemStatus").value = item.sold ? "Vendido" : "Disponible";
+          document.getElementById("itemStatus").value = "Disponible";
           document.getElementById("itemPublishedVinted").checked = Boolean(item.publishedVinted);
           currentPhotoDataUrl = item.photo || "";
         } else {
@@ -1795,9 +1831,7 @@
         if (id) {
           state.prendas = state.prendas.map(function (p) {
             if (p.id !== id) return p;
-            const wasSold = Boolean(p.sold);
-            const wantsSold = statusVal === "Vendido";
-            if (!wasSold && wantsSold) {
+            if (statusVal === "Vendido") {
               triggerQuickSale = true;
             }
             targetItem = Object.assign({}, p, {
@@ -1811,14 +1845,13 @@
               manager: manager,
               publishedVinted: publishedVinted,
               photo: photoToSave,
-              sold: triggerQuickSale ? false : wantsSold
+              sold: false
             });
             return targetItem;
           });
         } else {
           const newId = "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-          const wantsSold = statusVal === "Vendido";
-          triggerQuickSale = wantsSold;
+          triggerQuickSale = statusVal === "Vendido";
           targetItem = {
             id: newId,
             name: name,
@@ -1941,12 +1974,14 @@
 
         const wasVinted = Boolean(item.publishedVinted);
         const isVintedMethod = method === "Vinted";
+        const itemPhoto = item.photo || generateThumbForProduct(item.name, item.category);
 
-        state.prendas = state.prendas.map(function (p) {
-          if (p.id !== itemId) return p;
-          return Object.assign({}, p, { sold: true, publishedVinted: false });
+        /* 1) Eliminar la prenda del Stock al confirmarse la venta */
+        state.prendas = state.prendas.filter(function (p) {
+          return p.id !== itemId;
         });
 
+        /* 2) Guardar foto y datos de la prenda en el historial de ventas */
         state.ventas.unshift({
           id: "sale_" + Date.now(),
           date: todayISO(),
@@ -1954,6 +1989,11 @@
           itemName: item.name,
           category: item.category,
           size: item.size,
+          weightGrams: item.weightGrams != null ? item.weightGrams : 250,
+          targetPrice: round2(item.targetPrice || finalPrice),
+          minPrice: round2(item.minPrice || 0),
+          manager: item.manager || seller,
+          photo: itemPhoto,
           seller: seller,
           method: method,
           salePrice: finalPrice,
@@ -1981,9 +2021,9 @@
         render();
 
         if (wasVinted && !isVintedMethod) {
-          showToast("Venta confirmada. ¡Recuerda retirar el anuncio de Vinted!", true);
+          showToast("Venta confirmada y retirada de Stock. ¡Recuerda borrar el anuncio de Vinted!", true);
         } else {
-          showToast("Venta confirmada (" + seller + " · " + formatEur(finalPrice) + ")");
+          showToast("Venta confirmada y eliminada de Stock (" + seller + " · " + formatEur(finalPrice) + ")");
         }
       });
 
@@ -2035,12 +2075,9 @@
         const availableItems = state.prendas.filter(function (p) { return !p.sold; });
         const q = stockFilters.search.trim().toLowerCase();
 
-        const filtered = state.prendas.filter(function (p) {
-          if (clientMode && p.sold) return false;
+        const filtered = availableItems.filter(function (p) {
           if (!clientMode) {
-            if (stockFilters.status === "Disponible" && p.sold) return false;
-            if (stockFilters.status === "Publicada en Vinted" && (!p.publishedVinted || p.sold)) return false;
-            if (stockFilters.status === "Vendido" && !p.sold) return false;
+            if (stockFilters.status === "Publicada en Vinted" && !p.publishedVinted) return false;
           }
           if (stockFilters.category !== "Todas" && p.category !== stockFilters.category) return false;
           if (stockFilters.size !== "Todas" && p.size !== stockFilters.size) return false;
@@ -2091,7 +2128,7 @@
         html += '    </select></div>';
         if (!clientMode) {
           html += '  <div><select id="filterStatus">';
-          ["Todos", "Disponible", "Publicada en Vinted", "Vendido"].forEach(function (st) {
+          ["Todos", "Publicada en Vinted"].forEach(function (st) {
             html += '<option value="' + st + '"' + (stockFilters.status === st ? " selected" : "") + '>' + st + '</option>';
           });
           html += '  </select></div>';
@@ -2107,18 +2144,19 @@
 
         if (filtered.length === 0) {
           html += '<div class="card empty-state">';
-          html += state.prendas.length === 0
-            ? 'No hay prendas en el inventario. Pulsa <strong>+ Añadir prenda</strong> o importa un pedido desde <strong>Pedidos</strong>.'
+          html += availableItems.length === 0
+            ? 'No hay prendas disponibles en el inventario. Pulsa <strong>+ Añadir prenda</strong> o importa un pedido desde <strong>Pedidos</strong>.'
             : 'No hay prendas que coincidan con los filtros seleccionados.';
           html += '</div>';
         } else {
           html += '<div class="grid-2">';
           filtered.forEach(function (item) {
             const isTrasmallo = item.manager === "Trasmallo";
+            const isVinted = Boolean(item.publishedVinted);
             const cleanDesc = cleanProductDescription(item.name, item.category);
             const photoSrc = item.photo || generateThumbForProduct(cleanDesc, item.category);
 
-            html += '<div class="stock-card' + (item.sold ? " is-sold" : "") + '">';
+            html += '<div class="stock-card' + (!clientMode && isVinted ? " is-vinted" : "") + '">';
             html += '  <div class="stock-top">';
             html += '    <div class="stock-left">';
             if (photoSrc) {
@@ -2131,11 +2169,7 @@
             html += '          <span class="badge">' + escapeHtml(item.category) + '</span>';
             if (!clientMode) {
               html += '        <span class="badge ' + (isTrasmallo ? "badge-purple" : "badge-blue") + '">' + escapeHtml(item.manager) + '</span>';
-              if (item.sold) {
-                html += '      <span class="badge badge-rose">Vendido</span>';
-              } else {
-                html += '      <button type="button" class="badge vinted-pill-btn ' + (item.publishedVinted ? "badge-teal" : "") + '" data-action="toggle-vinted" data-id="' + item.id + '">' + (item.publishedVinted ? "✓ Publicada en Vinted" : "Publicada en Vinted") + '</button>';
-              }
+              html += '        <button type="button" class="badge vinted-pill-btn ' + (isVinted ? "badge-teal" : "") + '" data-action="toggle-vinted" data-id="' + item.id + '">' + (isVinted ? "✓ Publicada en Vinted" : "Publicada en Vinted") + '</button>';
             }
             html += '        </div>';
             html += '        <h3 class="stock-name">' + escapeHtml(cleanDesc) + '</h3>';
@@ -2153,9 +2187,7 @@
 
             if (!clientMode) {
               html += '  <div class="stock-actions">';
-              if (!item.sold) {
-                html += '  <button type="button" class="btn btn-primary btn-sm" data-action="sell" data-id="' + item.id + '">Marcar Vendido</button>';
-              }
+              html += '    <button type="button" class="btn btn-primary btn-sm" data-action="sell" data-id="' + item.id + '">Marcar Vendido</button>';
               html += '    <button type="button" class="btn btn-sm" data-action="edit" data-id="' + item.id + '">Editar</button>';
               html += '    <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="' + item.id + '">Eliminar</button>';
               html += '  </div>';
@@ -2298,106 +2330,16 @@
             name: "Camiseta niño roja/blanca #5",
             category: "Camisetas fútbol",
             size: "12",
-            weightGrams: 239,
-            basePrice: 6.99,
+            weightGrams: 210,
+            basePrice: 8.5,
             qty: 1,
             thumb: { kind: "jersey", primary: "#b91c1c", secondary: "#f8fafc", accent: "#ffffff", num: "5" }
           },
           {
-            name: "76ers LeBron azul #23",
-            category: "Camisetas NBA",
-            size: "Única",
-            weightGrams: 287,
-            basePrice: 7.605,
-            qty: 2,
-            thumb: { kind: "nba", primary: "#1d4ed8", secondary: "#dc2626", accent: "#ffffff", num: "23" }
-          },
-          {
-            name: "76ers LeBron blanca #23",
-            category: "Camisetas NBA",
-            size: "Única",
-            weightGrams: 332,
-            basePrice: 7.76,
-            qty: 1,
-            thumb: { kind: "nba", primary: "#f8fafc", secondary: "#1d4ed8", accent: "#dc2626", num: "23" }
-          },
-          {
-            name: "76ers LeBron blanca #23 (pack x3)",
-            category: "Camisetas NBA",
-            size: "Única",
-            weightGrams: 280.67,
-            basePrice: 7.5533,
-            qty: 3,
-            thumb: { kind: "nba", primary: "#f1f5f9", secondary: "#dc2626", accent: "#1d4ed8", num: "23" }
-          },
-          {
-            name: "Málaga entrenamiento negro/amarillo",
-            category: "Camisetas fútbol",
-            size: "Única",
-            weightGrams: 215,
-            basePrice: 6.52,
-            qty: 1,
-            thumb: { kind: "jersey", primary: "#18181b", secondary: "#facc15", accent: "#facc15", num: "" }
-          },
-          {
-            name: "Camiseta Real Madrid blanco/verde",
-            category: "Camisetas fútbol",
-            size: "Única",
-            weightGrams: 241,
-            basePrice: 6.68,
-            qty: 1,
-            thumb: { kind: "jersey", primary: "#f8fafc", secondary: "#065f46", accent: "#065f46", num: "" }
-          },
-          {
-            name: "Camiseta Real Madrid verde/rosa",
-            category: "Camisetas fútbol",
-            size: "Única",
-            weightGrams: 223,
-            basePrice: 6.68,
-            qty: 1,
-            thumb: { kind: "jersey", primary: "#064e3b", secondary: "#f472b6", accent: "#ffffff", num: "" }
-          },
-          {
-            name: "Chándal Madrid blanco/verde",
-            category: "Chándales / Conjuntos",
-            size: "Única",
-            weightGrams: 553,
-            basePrice: 10.87,
-            qty: 1,
-            thumb: { kind: "tracksuit", primary: "#f8fafc", secondary: "#064e3b", accent: "#10b981" }
-          },
-          {
-            name: "Conjunto entrenamiento estampado/azul",
-            category: "Chándales / Conjuntos",
-            size: "Única",
-            weightGrams: 710,
-            basePrice: 12.27,
-            qty: 1,
-            thumb: { kind: "tracksuit", primary: "#dc2626", secondary: "#1e3a8a", accent: "#facc15" }
-          },
-          {
-            name: "Chándal entrenamiento blanco/verde",
-            category: "Chándales / Conjuntos",
-            size: "Única",
-            weightGrams: 689,
-            basePrice: 12.27,
-            qty: 1,
-            thumb: { kind: "tracksuit", primary: "#f8fafc", secondary: "#064e3b", accent: "#f43f5e" }
-          },
-          {
-            name: "Camiseta Barcelona granate #25",
-            category: "Camisetas fútbol",
-            size: "Única",
-            weightGrams: 229,
-            basePrice: 6.99,
-            qty: 1,
-            thumb: { kind: "jersey", primary: "#881337", secondary: "#e2e8f0", accent: "#ffffff", num: "25" }
-          },
-          {
-            name: "Sudadera media cremallera amarilla/negra",
+            name: "Sudadera cremallera amarilla/negra",
             category: "Sudaderas / Chaquetas",
-            size: "Única",
-            weightGrams: 635,
+            size: "L",
+            weightGrams: 480,
             basePrice: 15.06,
             qty: 1,
             thumb: { kind: "halfzip", primary: "#eab308", secondary: "#18181b", accent: "#eab308" }
@@ -2575,7 +2517,6 @@
         return parsed;
       }
 
-      /* Calcula prorrateo de envío y coste real unitario exacto: precioCompraUnitario + envioProrrateadoPorUnidad */
       function computeProratedFromItems(rawItems, totalShippingInput, mode, isCny, cnyRate) {
         const totalShipping = Math.max(0, Number(totalShippingInput) || 0);
         const prorationMode = mode === "unit" ? "unit" : "weight";
@@ -2739,7 +2680,6 @@
         });
       }
 
-      /* Crea unidades en Stock: coste real = precio compra unitario + envío prorrateado por unidad */
       function pushOrderItemsToStock(orderItems, location, orderId) {
         const createdIds = [];
         orderItems.forEach(function (it, idx) {
@@ -2777,7 +2717,6 @@
         return createdIds;
       }
 
-      /* Aplica o recalcula el envío prorrateado sobre prendas ya pasadas a Stock */
       function applyShippingProrationToStock(ord) {
         if (!ord || !Array.isArray(ord.items) || ord.items.length === 0) return 0;
 
@@ -2833,38 +2772,6 @@
             photo: p.photo || matchingItem.photo || generateThumbForProduct(pName, p.category)
           });
         });
-
-        if (updatedCount === 0) {
-          const usedStockIds = {};
-          calc.rows.forEach(function (r) {
-            const needed = Math.max(1, Math.round(r.qty || 1));
-            const rSize = normalizeSize(r.size);
-            const rName = cleanProductDescription(r.name, r.category);
-            let matchedForRow = 0;
-            state.prendas = state.prendas.map(function (p) {
-              if (matchedForRow >= needed || usedStockIds[p.id]) return p;
-              const pName = cleanProductDescription(p.name, p.category);
-              const pSize = normalizeSize(p.size);
-              if (pName === rName && pSize === rSize) {
-                usedStockIds[p.id] = true;
-                matchedForRow++;
-                updatedCount++;
-                const basePrice = p.baseUnitCost != null ? Number(p.baseUnitCost) : Number(r.baseEur || 0);
-                const newRealCost = round2(basePrice + Number(r.shipPerUnit || 0));
-                return Object.assign({}, p, {
-                  orderId: ord.id,
-                  name: pName,
-                  size: pSize,
-                  baseUnitCost: round2(basePrice),
-                  shipUnitCost: round2(r.shipPerUnit || 0),
-                  cost: newRealCost,
-                  photo: p.photo || r.photo || generateThumbForProduct(pName, p.category)
-                });
-              }
-              return p;
-            });
-          });
-        }
 
         return updatedCount;
       }
@@ -2936,7 +2843,7 @@
         render();
         showToast(
           sendDirectToStock
-            ? "Pedido guardado y " + calc.totalUnits + " uds en Stock (coste compra + envío prorrateado)"
+            ? "Pedido guardado y " + calc.totalUnits + " uds en Stock"
             : "Pedido guardado como En camino"
         );
       }
@@ -2959,7 +2866,7 @@
         document.getElementById("impCnyRateWrap").style.display = "none";
         importRows = buildScreenshotParcelRows();
         renderImportTable();
-        showToast("Lote cargado: 15 líneas / 18 uds con peso real, tallas y fotos");
+        showToast("Lote cargado con peso real, tallas y fotos");
       });
 
       document.getElementById("btnParseOopbuyText").addEventListener("click", function () {
@@ -3004,7 +2911,7 @@
 
         if (state.pedidos.length === 0) {
           html += '<div class="card empty-state">';
-          html += 'No hay pedidos registrados. Pulsa <strong>Importar Oopbuy / Lote</strong> para cargar el paquete de tus capturas o calcular el coste real prorrateando el envío.';
+          html += 'No hay pedidos registrados. Pulsa <strong>Importar Oopbuy / Lote</strong> para cargar un lote o calcular el coste real prorrateando el envío.';
           html += '</div>';
         } else {
           state.pedidos.forEach(function (ord) {
@@ -3074,71 +2981,60 @@
 
         container.querySelectorAll("[data-ord-receive]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            const id = btn.getAttribute("data-ord-receive");
-            const ord = state.pedidos.find(function (o) { return o.id === id; });
-            if (!ord || ord.status === "Recibido") return;
-
-            const createdIds = pushOrderItemsToStock(ord.items || [], ord.location || "Trasmallo", ord.id);
-            state.pedidos = state.pedidos.map(function (o) {
-              return o.id === id
-                ? Object.assign({}, o, {
-                    status: "Recibido",
-                    stockItemIds: (o.stockItemIds || []).concat(createdIds)
-                  })
-                : o;
-            });
+            const ordId = btn.getAttribute("data-ord-receive");
+            const ord = state.pedidos.find(function (o) { return o.id === ordId; });
+            if (!ord) return;
+            const calc = computeProratedFromItems(ord.items || [], ord.totalShipping || 0, ord.prorationMode || "weight", false, 1);
+            ord.items = calc.rows;
+            ord.totalCost = calc.totalFinalEur;
+            ord.stockItemIds = pushOrderItemsToStock(calc.rows, ord.location || "Trasmallo", ord.id);
+            ord.status = "Recibido";
             saveState();
             render();
-            showToast("Pedido recibido: prendas en Stock con envío prorrateado sumado");
+            showToast("Pedido marcado como Recibido y pasado a Stock");
           });
         });
 
         container.querySelectorAll("[data-ord-apply-ship]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            const id = btn.getAttribute("data-ord-apply-ship");
-            const ord = state.pedidos.find(function (o) { return o.id === id; });
+            const ordId = btn.getAttribute("data-ord-apply-ship");
+            const ord = state.pedidos.find(function (o) { return o.id === ordId; });
             if (!ord) return;
-
-            const updated = applyShippingProrationToStock(ord);
+            const updatedCount = applyShippingProrationToStock(ord);
             saveState();
             render();
-            if (updated > 0) {
-              showToast("Envío prorrateado sumado al coste real de " + updated + " prenda(s) en Stock");
-            } else {
-              showToast("Recalculado el envío prorrateado del pedido");
-            }
+            showToast("Envío prorrateado aplicado (" + updatedCount + " prendas actualizadas en Stock)");
           });
         });
 
         container.querySelectorAll("[data-ord-deduct]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            const id = btn.getAttribute("data-ord-deduct");
-            const ord = state.pedidos.find(function (o) { return o.id === id; });
+            const ordId = btn.getAttribute("data-ord-deduct");
+            const ord = state.pedidos.find(function (o) { return o.id === ordId; });
             if (!ord || ord.deductedFromCash) return;
-
             const amt = round2(ord.totalCost || 0);
-            state.cajaComun = round2(state.cajaComun - amt);
-            state.pedidos = state.pedidos.map(function (o) {
-              return o.id === id ? Object.assign({}, o, { deductedFromCash: true }) : o;
-            });
-            state.movimientosCaja.unshift({
-              id: "mov_" + Date.now(),
-              date: todayISO(),
-              type: "Pago pedido",
-              person: ord.location || "Caja común",
-              amount: -amt,
-              note: ord.reference
-            });
+            ord.deductedFromCash = true;
+            if (amt > 0) {
+              state.cajaComun = round2(state.cajaComun - amt);
+              state.movimientosCaja.unshift({
+                id: "mov_" + Date.now(),
+                date: todayISO(),
+                type: "Pago pedido",
+                person: ord.location || "Trasmallo",
+                amount: -amt,
+                note: ord.reference
+              });
+            }
             saveState();
             render();
-            showToast("Importe descontado de Caja común");
+            showToast("Descontados " + formatEur(amt) + " de Caja común");
           });
         });
 
         container.querySelectorAll("[data-ord-del]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            const id = btn.getAttribute("data-ord-del");
-            state.pedidos = state.pedidos.filter(function (o) { return o.id !== id; });
+            const ordId = btn.getAttribute("data-ord-del");
+            state.pedidos = state.pedidos.filter(function (o) { return o.id !== ordId; });
             saveState();
             render();
             showToast("Pedido eliminado");
@@ -3147,7 +3043,7 @@
       }
 
       /* ======================================================================
-         MODAL COMPRAS / ADELANTOS REALIZADAS POR SOCIOS
+         MODAL 4: ADELANTO / COMPRA DE SOCIO
          ====================================================================== */
       function openPartnerPurchaseModal() {
         document.getElementById("purPartner").value = "Nene";
@@ -3156,12 +3052,6 @@
         document.getElementById("purPaymentType").value = "Adelantado por el socio";
         document.getElementById("purAddStockCheck").checked = false;
         document.getElementById("purStockExtraFields").style.display = "none";
-        document.getElementById("purStockCat").value = "Camisetas fútbol";
-        document.getElementById("purStockSize").value = "M";
-        document.getElementById("purStockWeight").value = "250";
-        document.getElementById("purStockObj").value = "";
-        document.getElementById("purStockMin").value = "";
-        document.getElementById("purStockLoc").value = "Trasmallo";
         document.getElementById("partnerPurchaseModal").classList.add("open");
       }
 
@@ -3180,12 +3070,12 @@
         e.preventDefault();
         const partner = document.getElementById("purPartner").value;
         const amount = round2(parseFloat(document.getElementById("purAmount").value) || 0);
-        const addStock = document.getElementById("purAddStockCheck").checked;
         const cat = document.getElementById("purStockCat").value;
-        const concept = cleanProductDescription(document.getElementById("purConcept").value, addStock ? cat : "");
+        const concept = cleanProductDescription(document.getElementById("purConcept").value, cat);
         const paymentType = document.getElementById("purPaymentType").value;
+        const addStock = document.getElementById("purAddStockCheck").checked;
 
-        if (!concept || amount <= 0) return;
+        if (amount <= 0 || !concept) return;
 
         const isAdvance = paymentType === "Adelantado por el socio";
 
@@ -3194,7 +3084,7 @@
           state.movimientosCaja.unshift({
             id: "mov_" + Date.now(),
             date: todayISO(),
-            type: "Compra socio (Caja)",
+            type: "Compra desde Caja",
             person: partner,
             amount: -amount,
             note: concept
@@ -3376,6 +3266,7 @@
         }
         html += '</div>';
 
+        /* Historial de ventas con imagen asociada */
         html += '<div class="card">';
         html += '  <h3 class="section-title" style="font-size:1rem; margin-bottom:10px;">Historial de ventas (' + state.ventas.length + ')</h3>';
         if (state.ventas.length === 0) {
@@ -3383,17 +3274,23 @@
         } else {
           state.ventas.forEach(function (v) {
             const profitColor = Number(v.netProfit) >= 0 ? "var(--emerald)" : "var(--rose)";
+            const salePhoto = v.photo || generateThumbForProduct(v.itemName, v.category);
             html += '<div class="card-dark" style="margin-bottom:8px;">';
-            html += '  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">';
-            html += '    <div>';
-            html += '      <div class="badges-row">';
-            html += '        <span class="badge">' + escapeHtml(v.date) + '</span>';
-            html += '        <span class="badge badge-blue">' + escapeHtml(v.seller) + '</span>';
-            html += '        <span class="badge">' + escapeHtml(v.method) + '</span>';
-            html += '        <span class="badge ' + (v.fundStatus === "En caja común" ? "badge-emerald" : "badge-amber") + '">' + escapeHtml(v.fundStatus) + '</span>';
+            html += '  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">';
+            html += '    <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1;">';
+            if (salePhoto) {
+              html += '    <img class="sale-thumb" src="' + escapeHtml(salePhoto) + '" alt="' + escapeHtml(v.itemName) + '" />';
+            }
+            html += '      <div style="min-width:0;">';
+            html += '        <div class="badges-row">';
+            html += '          <span class="badge">' + escapeHtml(v.date) + '</span>';
+            html += '          <span class="badge badge-blue">' + escapeHtml(v.seller) + '</span>';
+            html += '          <span class="badge">' + escapeHtml(v.method) + '</span>';
+            html += '          <span class="badge ' + (v.fundStatus === "En caja común" ? "badge-emerald" : "badge-amber") + '">' + escapeHtml(v.fundStatus) + '</span>';
+            html += '        </div>';
+            html += '        <div style="font-weight:800; color:#fff;">' + escapeHtml(v.itemName) + '</div>';
+            html += '        <div class="tabular" style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Venta: ' + formatEur(v.salePrice) + ' · Envío: ' + formatEur(v.shippingCost) + ' · Coste real: ' + formatEur(v.cost) + '</div>';
             html += '      </div>';
-            html += '      <div style="font-weight:800; color:#fff;">' + escapeHtml(v.itemName) + '</div>';
-            html += '      <div class="tabular" style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Venta: ' + formatEur(v.salePrice) + ' · Envío: ' + formatEur(v.shippingCost) + ' · Coste real: ' + formatEur(v.cost) + '</div>';
             html += '    </div>';
             html += '    <div style="text-align:right;" class="tabular">';
             html += '      <div style="font-size:0.72rem; color:var(--text-muted);">Beneficio neto</div>';
@@ -3576,15 +3473,30 @@
                 note: sale.itemName
               });
             }
-            if (sale.itemId) {
-              state.prendas = state.prendas.map(function (p) {
-                return p.id === sale.itemId ? Object.assign({}, p, { sold: false }) : p;
+
+            const existingInStock = state.prendas.some(function (p) { return p.id === sale.itemId; });
+            if (!existingInStock) {
+              const cat = CATEGORIES.indexOf(sale.category) !== -1 ? sale.category : "Camisetas fútbol";
+              state.prendas.unshift({
+                id: sale.itemId || ("item_restored_" + Date.now()),
+                name: sale.itemName,
+                category: cat,
+                size: normalizeSize(sale.size || "M"),
+                weightGrams: sale.weightGrams != null ? sale.weightGrams : 250,
+                cost: round2(sale.cost || 0),
+                targetPrice: round2(sale.targetPrice || sale.salePrice || 0),
+                minPrice: round2(sale.minPrice || 0),
+                manager: sale.manager || sale.seller || "Trasmallo",
+                publishedVinted: false,
+                photo: sale.photo || generateThumbForProduct(sale.itemName, cat),
+                sold: false
               });
             }
+
             state.ventas = state.ventas.filter(function (v) { return v.id !== id; });
             saveState();
             render();
-            showToast("Venta deshecha y prenda devuelta a Disponible");
+            showToast("Venta deshecha y prenda devuelta al Stock");
           });
         });
 
@@ -3628,10 +3540,15 @@
         }
       }
 
+      window.addEventListener("storage", function () {
+        state = loadState();
+        render();
+      });
+
       render();
     })();
   </script>
-<script>
+  <script>
     (function () {
       "use strict";
 
