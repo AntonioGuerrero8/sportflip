@@ -375,19 +375,19 @@
 
     .badge-emerald {
       background: var(--emerald-bg);
-      border-color: rgba(16, 185, 129, 0.35);
+      border-color: rgba(16, 185, 129, 0.45);
       color: #6ee7b7;
     }
 
     .badge-blue {
       background: var(--blue-bg);
-      border-color: rgba(59, 130, 246, 0.35);
+      border-color: rgba(59, 130, 246, 0.45);
       color: #93c5fd;
     }
 
     .badge-amber {
       background: var(--amber-bg);
-      border-color: rgba(245, 158, 11, 0.35);
+      border-color: rgba(245, 158, 11, 0.45);
       color: #fcd34d;
     }
 
@@ -410,7 +410,7 @@
     }
 
     /* ==========================================================================
-       TARJETA DE PRENDA EN STOCK
+       TARJETA DE PRENDA EN STOCK — COLOR COMPLETO POR ESTADO
        ========================================================================== */
     .stock-card {
       background: var(--bg-card);
@@ -424,10 +424,25 @@
       transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
     }
 
+    /* Disponible: recuadro completo en verde esmeralda */
+    .stock-card.status-disponible {
+      border-color: rgba(16, 185, 129, 0.72);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.12) 0%, var(--bg-card) 56%);
+      box-shadow: inset 4px 0 0 #10b981, 0 0 0 1px rgba(16, 185, 129, 0.22);
+    }
+
+    /* Reservado: recuadro completo en ámbar/naranja */
+    .stock-card.status-reservado {
+      border-color: rgba(245, 158, 11, 0.78);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.14) 0%, var(--bg-card) 56%);
+      box-shadow: inset 4px 0 0 #f59e0b, 0 0 0 1px rgba(245, 158, 11, 0.25);
+    }
+
+    /* Publicada en Vinted: recuadro completo en azul eléctrico (bien distinto del verde) */
     .stock-card.is-vinted {
-      border-color: rgba(20, 184, 166, 0.7);
-      background: linear-gradient(180deg, rgba(20, 184, 166, 0.08) 0%, var(--bg-card) 48%);
-      box-shadow: inset 3px 0 0 var(--teal), 0 0 0 1px rgba(20, 184, 166, 0.18);
+      border-color: rgba(59, 130, 246, 0.85);
+      background: linear-gradient(180deg, rgba(59, 130, 246, 0.16) 0%, var(--bg-card) 56%);
+      box-shadow: inset 4px 0 0 #3b82f6, 0 0 0 1px rgba(59, 130, 246, 0.28);
     }
 
     .stock-top {
@@ -473,8 +488,8 @@
     }
 
     .sale-thumb {
-      width: 56px;
-      height: 56px;
+      width: 60px;
+      height: 60px;
       border-radius: 9px;
       object-fit: cover;
       border: 1px solid var(--border);
@@ -529,14 +544,14 @@
     .vinted-pill-btn:active {
       transform: scale(0.96);
     }
-.vinted-pill-btn.badge-teal {
-      background: rgba(20, 184, 166, 0.32);
-      border: 2px solid #2dd4bf;
-      color: #99f6e4;
+
+    .vinted-pill-btn.badge-blue {
+      background: rgba(59, 130, 246, 0.28);
+      border-color: #60a5fa;
+      color: #bfdbfe;
       font-weight: 800;
-      padding: 3px 10px;
-      box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.25), 0 0 12px rgba(20, 184, 166, 0.38);
     }
+
     .stock-actions {
       display: flex;
       flex-wrap: wrap;
@@ -837,7 +852,7 @@
           <h1 class="brand-title">Sportflit</h1>
           <p class="brand-sub">Stock · Pedidos · Ventas</p>
         </div>
-        <div class="cash-pill">
+        <div class="cash-pill" id="headerCashPill">
           <div class="cash-pill-label">Caja común</div>
           <div id="headerCashValue" class="cash-pill-val tabular">0,00 €</div>
         </div>
@@ -959,13 +974,14 @@
             <label class="field-label">Estado</label>
             <select id="itemStatus">
               <option value="Disponible">Disponible</option>
+              <option value="Reservado">Reservado</option>
               <option value="Vendido">Vendido</option>
             </select>
           </div>
         </div>
 
         <div class="form-group card-dark">
-          <label class="checkbox-row" style="color:#5eead4;">
+          <label class="checkbox-row" style="color:#93c5fd;">
             <input type="checkbox" id="itemPublishedVinted" />
             <span>Publicada en Vinted</span>
           </label>
@@ -1054,7 +1070,6 @@
         <button type="button" class="btn btn-sm" id="btnCloseOrderModal">Cerrar</button>
       </div>
 
-      <!-- ACCESO DIRECTO AL LOTE DE CAPTURAS -->
       <div class="card-dark" style="margin-bottom:12px; border-color:rgba(168,85,247,0.45); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
         <div>
           <div style="font-size:0.84rem; font-weight:800; color:#e9d5ff;">Paquete Oopbuy 0082800082909727116521</div>
@@ -1267,6 +1282,57 @@
     </div>
   </div>
 
+  <!-- ========================================================================
+       MODAL 5: MODIFICAR MOVIMIENTO DE CAJA
+       ======================================================================== -->
+  <div id="editCashMovModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title">Modificar movimiento de caja</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseEditMovModal">Cerrar</button>
+      </div>
+      <form id="editCashMovForm">
+        <input type="hidden" id="editMovId" />
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="field-label">Sentido del movimiento</label>
+            <select id="editMovDirection">
+              <option value="in">Ingreso (+)</option>
+              <option value="out">Gasto (-)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="field-label">Importe (€) *</label>
+            <input type="number" id="editMovAmount" step="0.01" min="0.01" required />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="field-label">Persona</label>
+            <select id="editMovPerson">
+              <option value="Nene">Nene</option>
+              <option value="Ale">Ale</option>
+              <option value="David">David</option>
+              <option value="Brenda">Brenda</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="field-label">Etiqueta / Tipo</label>
+            <input type="text" id="editMovType" placeholder="Ej. Ingreso en caja" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="field-label">Concepto / Nota</label>
+          <input type="text" id="editMovNote" placeholder="Concepto..." />
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+          <button type="button" class="btn" id="btnCancelEditMovModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     (function () {
       "use strict";
@@ -1342,7 +1408,14 @@
         const base = getEmptyState();
         if (!raw || typeof raw !== "object") return base;
         base.cajaComun = round2(Number(raw.cajaComun) || 0);
-        base.prendas = Array.isArray(raw.prendas) ? raw.prendas.filter(function (p) { return !p.sold; }) : [];
+        base.prendas = Array.isArray(raw.prendas)
+          ? raw.prendas
+              .filter(function (p) { return !p.sold && p.status !== "Vendido"; })
+              .map(function (p) {
+                const st = p.status === "Reservado" ? "Reservado" : "Disponible";
+                return Object.assign({}, p, { status: st });
+              })
+          : [];
         base.pedidos = Array.isArray(raw.pedidos) ? raw.pedidos : [];
         base.ventas = Array.isArray(raw.ventas) ? raw.ventas : [];
         base.comprasSocios = Array.isArray(raw.comprasSocios) ? raw.comprasSocios : [];
@@ -1386,6 +1459,10 @@
       function updateHeaderCash() {
         const el = document.getElementById("headerCashValue");
         if (el) el.textContent = formatEur(state.cajaComun);
+        const pill = document.getElementById("headerCashPill");
+        if (pill) {
+          pill.style.display = activeTab === "Stock" ? "none" : "";
+        }
       }
 
       /* Limpia referencias repetitivas a ubicaciones dentro de la descripción */
@@ -1740,6 +1817,18 @@
       /* ======================================================================
          MODAL PRENDA (AÑADIR / EDITAR)
          ====================================================================== */
+      function updateItemPhotoPreview() {
+        const wrap = document.getElementById("itemPhotoPreviewWrap");
+        const img = document.getElementById("itemPhotoPreview");
+        if (currentPhotoDataUrl) {
+          img.src = currentPhotoDataUrl;
+          wrap.style.display = "flex";
+        } else {
+          img.src = "";
+          wrap.style.display = "none";
+        }
+      }
+
       function openItemModal(item) {
         const modal = document.getElementById("itemModal");
         const title = document.getElementById("itemModalTitle");
@@ -1757,7 +1846,7 @@
           document.getElementById("itemTargetPrice").value = item.targetPrice != null ? item.targetPrice : "";
           document.getElementById("itemMinPrice").value = item.minPrice != null ? item.minPrice : "";
           document.getElementById("itemManager").value = item.manager || "Trasmallo";
-          document.getElementById("itemStatus").value = "Disponible";
+          document.getElementById("itemStatus").value = item.status === "Reservado" ? "Reservado" : "Disponible";
           document.getElementById("itemPublishedVinted").checked = Boolean(item.publishedVinted);
           currentPhotoDataUrl = item.photo || "";
         } else {
@@ -1776,24 +1865,12 @@
           currentPhotoDataUrl = "";
         }
 
-        updatePhotoPreviewUI();
+        updateItemPhotoPreview();
         modal.classList.add("open");
       }
 
       function closeItemModal() {
         document.getElementById("itemModal").classList.remove("open");
-      }
-
-      function updatePhotoPreviewUI() {
-        const wrap = document.getElementById("itemPhotoPreviewWrap");
-        const img = document.getElementById("itemPhotoPreview");
-        if (currentPhotoDataUrl) {
-          img.src = currentPhotoDataUrl;
-          wrap.style.display = "flex";
-        } else {
-          img.src = "";
-          wrap.style.display = "none";
-        }
       }
 
       document.getElementById("btnCloseItemModal").addEventListener("click", closeItemModal);
@@ -1804,87 +1881,111 @@
         if (!file) return;
         compressImageFile(file, function (dataUrl) {
           currentPhotoDataUrl = dataUrl;
-          updatePhotoPreviewUI();
+          updateItemPhotoPreview();
         });
       });
 
       document.getElementById("btnRemovePhoto").addEventListener("click", function () {
         currentPhotoDataUrl = "";
         document.getElementById("itemPhotoInput").value = "";
-        updatePhotoPreviewUI();
+        updateItemPhotoPreview();
       });
 
       document.getElementById("itemForm").addEventListener("submit", function (e) {
         e.preventDefault();
         const id = document.getElementById("itemId").value;
-        const category = document.getElementById("itemCategory").value;
-        const name = cleanProductDescription(document.getElementById("itemName").value, category);
+        const cat = document.getElementById("itemCategory").value;
+        const name = cleanProductDescription(document.getElementById("itemName").value, cat);
         const size = normalizeSize(document.getElementById("itemSize").value);
         const weightGrams = Math.max(0, round2(parseFloat(document.getElementById("itemWeightGrams").value) || 0));
         const cost = round2(parseFloat(document.getElementById("itemCost").value) || 0);
         const targetPrice = round2(parseFloat(document.getElementById("itemTargetPrice").value) || 0);
         const minPrice = round2(parseFloat(document.getElementById("itemMinPrice").value) || 0);
         const manager = document.getElementById("itemManager").value;
-        const statusVal = document.getElementById("itemStatus").value;
+        const status = document.getElementById("itemStatus").value;
         const publishedVinted = document.getElementById("itemPublishedVinted").checked;
+        const photoToSave = currentPhotoDataUrl || generateThumbForProduct(name, cat);
 
-        if (!name) return;
+        if (status === "Vendido") {
+          let existing = id ? state.prendas.find(function (p) { return p.id === id; }) : null;
+          if (id) {
+            state.prendas = state.prendas.filter(function (p) { return p.id !== id; });
+          }
+          const finalPrice = targetPrice > 0 ? targetPrice : minPrice;
+          const netProfit = round2(finalPrice - cost);
+          const seller = ALL_PEOPLE.indexOf(manager) !== -1 ? manager : "Nene";
+          const fundStatus = seller === "Brenda" ? "Pendiente en Vinted (Brenda)" : "Pendiente ingresar a Caja";
+          state.ventas.unshift({
+            id: "sale_" + Date.now(),
+            date: todayISO(),
+            itemId: id || ("item_" + Date.now()),
+            itemName: name,
+            category: cat,
+            size: size,
+            weightGrams: weightGrams,
+            targetPrice: targetPrice,
+            minPrice: minPrice,
+            manager: manager,
+            photo: photoToSave,
+            seller: seller,
+            method: seller === "Brenda" ? "Vinted" : "En mano / Efectivo",
+            salePrice: finalPrice,
+            shippingCost: 0,
+            cost: cost,
+            netCollected: finalPrice,
+            netProfit: netProfit,
+            fundStatus: fundStatus
+          });
+          saveState();
+          closeItemModal();
+          render();
+          showToast("Prenda registrada como Vendida en Ventas");
+          return;
+        }
 
-        const photoToSave = currentPhotoDataUrl || generateThumbForProduct(name, category);
-
-        let targetItem = null;
-        let triggerQuickSale = false;
+        const normalizedStatus = status === "Reservado" ? "Reservado" : "Disponible";
 
         if (id) {
           state.prendas = state.prendas.map(function (p) {
             if (p.id !== id) return p;
-            if (statusVal === "Vendido") {
-              triggerQuickSale = true;
-            }
-            targetItem = Object.assign({}, p, {
+            return Object.assign({}, p, {
               name: name,
-              category: category,
+              category: cat,
               size: size,
               weightGrams: weightGrams,
               cost: cost,
               targetPrice: targetPrice,
               minPrice: minPrice,
               manager: manager,
+              status: normalizedStatus,
               publishedVinted: publishedVinted,
               photo: photoToSave,
               sold: false
             });
-            return targetItem;
           });
+          showToast("Prenda actualizada");
         } else {
-          const newId = "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-          triggerQuickSale = statusVal === "Vendido";
-          targetItem = {
-            id: newId,
+          state.prendas.unshift({
+            id: "item_" + Date.now(),
             name: name,
-            category: category,
+            category: cat,
             size: size,
             weightGrams: weightGrams,
             cost: cost,
             targetPrice: targetPrice,
             minPrice: minPrice,
             manager: manager,
+            status: normalizedStatus,
             publishedVinted: publishedVinted,
             photo: photoToSave,
             sold: false
-          };
-          state.prendas.unshift(targetItem);
+          });
+          showToast("Prenda añadida al Stock");
         }
 
         saveState();
         closeItemModal();
         render();
-
-        if (triggerQuickSale && targetItem) {
-          openSaleModal(targetItem);
-        } else {
-          showToast(id ? "Prenda actualizada" : "Prenda añadida al Stock");
-        }
       });
 
       /* ======================================================================
@@ -1983,12 +2084,10 @@
         const isVintedMethod = method === "Vinted";
         const itemPhoto = item.photo || generateThumbForProduct(item.name, item.category);
 
-        /* 1) Eliminar la prenda del Stock al confirmarse la venta */
         state.prendas = state.prendas.filter(function (p) {
           return p.id !== itemId;
         });
 
-        /* 2) Guardar foto y datos de la prenda en el historial de ventas */
         state.ventas.unshift({
           id: "sale_" + Date.now(),
           date: todayISO(),
@@ -2044,7 +2143,8 @@
           : "🏃‍♂️ *Sportflit — Prendas disponibles*\n\n" +
             available.map(function (p) {
               const desc = cleanProductDescription(p.name, p.category);
-              return "👕 *" + desc + "* · Talla *" + p.size + "* — 💶 *" + formatEur(p.targetPrice) + "*";
+              const tag = p.status === "Reservado" ? " · _Reservado_" : "";
+              return "👕 *" + desc + "* · Talla *" + p.size + "* — 💶 *" + formatEur(p.targetPrice) + "*" + tag;
             }).join("\n") +
             "\n\n📩 Escríbenos para reservar o pedir medidas.";
 
@@ -2079,18 +2179,21 @@
          PESTAÑA 1: STOCK
          ====================================================================== */
       function renderStockTab(container) {
-        const availableItems = state.prendas.filter(function (p) { return !p.sold; });
+        const availableItems = state.prendas.filter(function (p) { return !p.sold && p.status !== "Vendido"; });
         const q = stockFilters.search.trim().toLowerCase();
 
         const filtered = availableItems.filter(function (p) {
+          const itemStatus = p.status === "Reservado" ? "Reservado" : "Disponible";
           if (!clientMode) {
+            if (stockFilters.status === "Disponible" && itemStatus !== "Disponible") return false;
+            if (stockFilters.status === "Reservado" && itemStatus !== "Reservado") return false;
             if (stockFilters.status === "Publicada en Vinted" && !p.publishedVinted) return false;
           }
           if (stockFilters.category !== "Todas" && p.category !== stockFilters.category) return false;
           if (stockFilters.size !== "Todas" && p.size !== stockFilters.size) return false;
           if (stockFilters.location !== "Todas" && p.manager !== stockFilters.location) return false;
           if (q) {
-            const hay = (p.name + " " + p.category + " " + p.size + " " + p.manager).toLowerCase();
+            const hay = (p.name + " " + p.category + " " + p.size + " " + p.manager + " " + itemStatus).toLowerCase();
             if (hay.indexOf(q) === -1) return false;
           }
           return true;
@@ -2135,8 +2238,8 @@
         html += '    </select></div>';
         if (!clientMode) {
           html += '  <div><select id="filterStatus">';
-          ["Todos", "Publicada en Vinted"].forEach(function (st) {
-            html += '<option value="' + st + '"' + (stockFilters.status === st ? " selected" : "") + '>' + st + '</option>';
+          ["Todos", "Disponible", "Reservado", "Publicada en Vinted"].forEach(function (st) {
+            html += '<option value="' + st + '"' + (stockFilters.status === st ? " selected" : "") + '>' + (st === "Todos" ? "Estado: Todos" : st) + '</option>';
           });
           html += '  </select></div>';
           html += '  <div><select id="filterLocation"><option value="Todas">Ubicación: Todas</option>';
@@ -2160,10 +2263,22 @@
           filtered.forEach(function (item) {
             const isTrasmallo = item.manager === "Trasmallo";
             const isVinted = Boolean(item.publishedVinted);
+            const itemStatus = item.status === "Reservado" ? "Reservado" : "Disponible";
             const cleanDesc = cleanProductDescription(item.name, item.category);
             const photoSrc = item.photo || generateThumbForProduct(cleanDesc, item.category);
 
-            html += '<div class="stock-card' + (!clientMode && isVinted ? " is-vinted" : "") + '">';
+            let cardStateClass = "";
+            if (!clientMode) {
+              if (isVinted) {
+                cardStateClass = " is-vinted";
+              } else if (itemStatus === "Reservado") {
+                cardStateClass = " status-reservado";
+              } else {
+                cardStateClass = " status-disponible";
+              }
+            }
+
+            html += '<div class="stock-card' + cardStateClass + '">';
             html += '  <div class="stock-top">';
             html += '    <div class="stock-left">';
             if (photoSrc) {
@@ -2175,8 +2290,11 @@
             html += '        <div class="badges-row">';
             html += '          <span class="badge">' + escapeHtml(item.category) + '</span>';
             if (!clientMode) {
+              html += '        <span class="badge ' + (itemStatus === "Reservado" ? "badge-amber" : "badge-emerald") + '">' + escapeHtml(itemStatus) + '</span>';
               html += '        <span class="badge ' + (isTrasmallo ? "badge-purple" : "badge-blue") + '">' + escapeHtml(item.manager) + '</span>';
-              html += '        <button type="button" class="badge vinted-pill-btn ' + (isVinted ? "badge-teal" : "") + '" data-action="toggle-vinted" data-id="' + item.id + '">' + (isVinted ? "✓ Publicada en Vinted" : "Publicada en Vinted") + '</button>';
+              html += '        <button type="button" class="badge vinted-pill-btn ' + (isVinted ? "badge-blue" : "") + '" data-action="toggle-vinted" data-id="' + item.id + '">' + (isVinted ? "✓ Publicada en Vinted" : "Publicada en Vinted") + '</button>';
+            } else if (itemStatus === "Reservado") {
+              html += '        <span class="badge badge-amber">Reservado</span>';
             }
             html += '        </div>';
             html += '        <h3 class="stock-name">' + escapeHtml(cleanDesc) + '</h3>';
@@ -2195,6 +2313,7 @@
             if (!clientMode) {
               html += '  <div class="stock-actions">';
               html += '    <button type="button" class="btn btn-primary btn-sm" data-action="sell" data-id="' + item.id + '">Marcar Vendido</button>';
+              html += '    <button type="button" class="btn ' + (itemStatus === "Reservado" ? "btn-amber" : "") + ' btn-sm" data-action="toggle-reserved" data-id="' + item.id + '">' + (itemStatus === "Reservado" ? "Quitar reservado" : "Reservar") + '</button>';
               html += '    <button type="button" class="btn btn-sm" data-action="edit" data-id="' + item.id + '">Editar</button>';
               html += '    <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="' + item.id + '">Eliminar</button>';
               html += '  </div>';
@@ -2301,6 +2420,14 @@
               });
               saveState();
               render();
+            } else if (action === "toggle-reserved") {
+              const nextStatus = item.status === "Reservado" ? "Disponible" : "Reservado";
+              state.prendas = state.prendas.map(function (p) {
+                return p.id === id ? Object.assign({}, p, { status: nextStatus }) : p;
+              });
+              saveState();
+              render();
+              showToast(nextStatus === "Reservado" ? "Prenda marcada como Reservada" : "Prenda vuelta a Disponible");
             } else if (action === "edit") {
               openItemModal(item);
             } else if (action === "delete") {
@@ -2715,6 +2842,7 @@
               targetPrice: round2(realCost * 1.85),
               minPrice: round2(realCost * 1.35),
               manager: location || "Trasmallo",
+              status: "Disponible",
               publishedVinted: false,
               photo: itemPhoto,
               sold: false
@@ -3125,6 +3253,7 @@
             targetPrice: objPrice,
             minPrice: minPrice,
             manager: loc,
+            status: "Disponible",
             publishedVinted: false,
             photo: generateThumbForProduct(concept, cat),
             sold: false
@@ -3135,6 +3264,72 @@
         closePartnerPurchaseModal();
         render();
         showToast(addStock ? "Registro guardado y prenda añadida al Stock" : "Adelanto / compra de socio registrado");
+      });
+
+      /* ======================================================================
+         MODAL 5: MODIFICAR MOVIMIENTO DE CAJA
+         ====================================================================== */
+      function openEditCashMovModal(movId) {
+        const mov = state.movimientosCaja.find(function (m) { return m.id === movId; });
+        if (!mov) return;
+
+        const signed = round2(Number(mov.amount) || 0);
+        const isOut = signed < 0;
+
+        document.getElementById("editMovId").value = mov.id;
+        document.getElementById("editMovDirection").value = isOut ? "out" : "in";
+        document.getElementById("editMovAmount").value = Math.abs(signed).toFixed(2);
+        document.getElementById("editMovPerson").value =
+          ALL_PEOPLE.indexOf(mov.person) !== -1 ? mov.person : "Nene";
+        document.getElementById("editMovType").value = mov.type || (isOut ? "Gasto de caja" : "Ingreso en caja");
+        document.getElementById("editMovNote").value = mov.note || "";
+
+        document.getElementById("editCashMovModal").classList.add("open");
+      }
+
+      function closeEditCashMovModal() {
+        document.getElementById("editCashMovModal").classList.remove("open");
+      }
+
+      document.getElementById("btnCloseEditMovModal").addEventListener("click", closeEditCashMovModal);
+      document.getElementById("btnCancelEditMovModal").addEventListener("click", closeEditCashMovModal);
+
+      document.getElementById("editCashMovForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const id = document.getElementById("editMovId").value;
+        const mov = state.movimientosCaja.find(function (m) { return m.id === id; });
+        if (!mov) return;
+
+        const dir = document.getElementById("editMovDirection").value;
+        const absAmt = round2(parseFloat(document.getElementById("editMovAmount").value) || 0);
+        if (absAmt <= 0) {
+          showToast("El importe debe ser mayor que 0", true);
+          return;
+        }
+
+        const person = document.getElementById("editMovPerson").value;
+        const rawType = document.getElementById("editMovType").value.trim();
+        const note = document.getElementById("editMovNote").value.trim();
+
+        const oldSigned = round2(Number(mov.amount) || 0);
+        const nextSigned = dir === "out" ? -absAmt : absAmt;
+        const diff = round2(nextSigned - oldSigned);
+
+        state.cajaComun = round2(state.cajaComun + diff);
+        state.movimientosCaja = state.movimientosCaja.map(function (m) {
+          if (m.id !== id) return m;
+          return Object.assign({}, m, {
+            type: rawType || (dir === "out" ? "Gasto de caja" : "Ingreso en caja"),
+            person: person,
+            amount: nextSigned,
+            note: note
+          });
+        });
+
+        saveState();
+        closeEditCashMovModal();
+        render();
+        showToast("Movimiento de caja modificado");
       });
 
       /* ======================================================================
@@ -3273,7 +3468,7 @@
         }
         html += '</div>';
 
-        /* Historial de ventas con imagen asociada */
+        /* Historial de ventas con la misma imagen del producto */
         html += '<div class="card">';
         html += '  <h3 class="section-title" style="font-size:1rem; margin-bottom:10px;">Historial de ventas (' + state.ventas.length + ')</h3>';
         if (state.ventas.length === 0) {
@@ -3310,6 +3505,7 @@
         }
         html += '</div>';
 
+        /* Movimientos de caja con botones de Modificar y Eliminar */
         html += '<div class="card">';
         html += '  <h3 class="section-title" style="font-size:1rem; margin-bottom:10px;">Movimientos de caja</h3>';
         html += '  <form id="manualCashForm" class="grid-4" style="margin-bottom:10px;">';
@@ -3334,9 +3530,21 @@
         } else {
           state.movimientosCaja.forEach(function (m) {
             const isPos = Number(m.amount) >= 0;
-            html += '<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 4px; border-bottom:1px solid var(--border); font-size:0.8rem; gap:8px;">';
-            html += '  <div><span style="color:var(--text-dim);">' + escapeHtml(m.date) + '</span> · <strong>' + escapeHtml(m.type) + '</strong> (' + escapeHtml(m.person) + ')' + (m.note ? ' — <span style="color:var(--text-muted);">' + escapeHtml(m.note) + '</span>' : '') + '</div>';
-            html += '  <div class="tabular" style="font-weight:800; white-space:nowrap; color:' + (isPos ? "var(--emerald)" : "var(--rose)") + ';">' + (isPos ? "+" : "") + formatEur(m.amount) + '</div>';
+            html += '<div class="card-dark" style="margin-bottom:8px;">';
+            html += '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.8rem;">';
+            html += '    <div style="min-width:0; flex:1;">';
+            html += '      <span style="color:var(--text-dim);">' + escapeHtml(m.date) + '</span> · ';
+            html += '      <strong>' + escapeHtml(m.type) + '</strong> (' + escapeHtml(m.person) + ')';
+            if (m.note) {
+              html += ' — <span style="color:var(--text-muted);">' + escapeHtml(m.note) + '</span>';
+            }
+            html += '    </div>';
+            html += '    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">';
+            html += '      <span class="tabular" style="font-weight:800; white-space:nowrap; color:' + (isPos ? "var(--emerald)" : "var(--rose)") + ';">' + (isPos ? "+" : "") + formatEur(m.amount) + '</span>';
+            html += '      <button type="button" class="btn btn-sm" data-edit-mov="' + escapeHtml(m.id) + '">Modificar</button>';
+            html += '      <button type="button" class="btn btn-danger btn-sm" data-del-mov="' + escapeHtml(m.id) + '">Eliminar</button>';
+            html += '    </div>';
+            html += '  </div>';
             html += '</div>';
           });
         }
@@ -3494,6 +3702,7 @@
                 targetPrice: round2(sale.targetPrice || sale.salePrice || 0),
                 minPrice: round2(sale.minPrice || 0),
                 manager: sale.manager || sale.seller || "Trasmallo",
+                status: "Disponible",
                 publishedVinted: false,
                 photo: sale.photo || generateThumbForProduct(sale.itemName, cat),
                 sold: false
@@ -3504,6 +3713,26 @@
             saveState();
             render();
             showToast("Venta deshecha y prenda devuelta al Stock");
+          });
+        });
+
+        container.querySelectorAll("[data-edit-mov]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            openEditCashMovModal(btn.getAttribute("data-edit-mov"));
+          });
+        });
+
+        container.querySelectorAll("[data-del-mov]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-del-mov");
+            const mov = state.movimientosCaja.find(function (m) { return m.id === id; });
+            if (!mov) return;
+
+            state.cajaComun = round2(state.cajaComun - round2(Number(mov.amount) || 0));
+            state.movimientosCaja = state.movimientosCaja.filter(function (m) { return m.id !== id; });
+            saveState();
+            render();
+            showToast("Movimiento de caja eliminado");
           });
         });
 
