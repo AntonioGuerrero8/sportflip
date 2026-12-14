@@ -1,352 +1,3 @@
-
-Gemini
-Nueva conversación
-Biblioteca
-Imágenes
-Programado
-Estudiantes
-
-Más
-Nuevo cuaderno
-Creación y Desarrollo de Aplicaciones
-El negocio de la reventa
-Generación de título y descripción
-proveedores chinos ropa sin marca
-Cálculo del bote restante
-Cálculo y Reparto de Costes
-Estrategias de apuestas con WinnerOdds
-Semilleros: Cuándo darles sol
-Fallo F06 Lavadora: Cierre de Puerta
-Resumen y Ordenación de Cantidades
-Traducción de Tallas
-Enviar Zapatos Vinted
-Fraccionar IBI Rincón de la Victoria
-Pastoral vs. Zambombá
-Receta de tapenade
-Tipos de lubina
-Quórum del CGPJ
-Llamadas cruzadas y spam
-Quitar cajas en OPP-BUY
-Importar Prendas en Lote
-Actualizar GPS Renault
-Podcasts de pesca
-
-Actividad
-España
-De tu dirección IP
-Conversación con Gemini
-si
-
-Tu archivo HTML corregido y listo para subir ya está generado:
-
-Icono de HTML
-index
- HTML 
-Pasos para dejarlo funcionando en GitHub Pages:
-Descarga el archivo adjunto (index.html).
-
-Entra en tu repositorio sportflip en GitHub, pulsa Add file → Upload files, arrastra este index.html para reemplazar el anterior y guarda con Commit changes.
-
-En 1–2 minutos tendrás los cambios activos en antonioguerrero8.github.io/sportflip/ manteniendo tus datos sincronizados con Firebase.
-
-hya algun fallo? no consigo ver nada
-
-Si no ves nada en pantalla (pantalla en blanco o faltan los elementos), el fallo suele estar en que el navegador ha servido el index.html anterior desde caché o en que no se ha descargado el archivo completo en la interfaz.
-
-1
-Comprobar si el archivo se ha guardado completo
-1 min
-Revisa que el archivo descargado tenga tamaño completo (alrededor de 166 KB) y termine en </html> al final del fichero.
-Verification: Al abrir el archivo con un editor de texto o el navegador, ves el código completo sin cortarse a medias.
-
-2
-Forzar recarga sin caché en el navegador
-1 min
-Abre la URL de tu web (antonioguerrero8.github.io/sportflip/) y haz una recarga forzada (Ctrl + F5 o Ctrl + Shift + R en Windows/Linux; Cmd + Shift + R en Mac; o abre una ventana privada/incógnito).
-Verification: Aparece la cabecera de Sportflit, el indicador de sincronización y el botón Modo Cliente.
-
-3
-Revisar la consola del navegador si sigue en blanco
-2 min
-Pulsa F12 (o clic derecho → Inspeccionar) y entra en la pestaña Console para ver si aparece algún error en rojo al cargar la página.
-Verification: Si ves un mensaje de error concreto en Console, cópialo o dime qué ves exactamente en pantalla.
-
-¿Quieres que revisemos el error que te sale en pantalla o en la consola?
-
-Sí
-en la pestaña ventas, hay 6 ventas realizadas, quiero una opcion,que mientras esa venta no se pase a "movimientos de caja",la cantidad siga apareciendole a la persona que hizo la venta como saldo pendiente de ingresar a caja comun
-
-Para que cualquier venta (incluidas las que ya tienes registradas en Ventas o las nuevas que marques como vendidas) siga sumando al saldo pendiente de ingresar a Caja común de quien la realizó mientras no se haya pasado a Movimientos de caja, hay que ajustar dos cosas en index.html:
-
-Al registrar una venta (saleForm y itemForm): si el método de pago no es Directo a Caja común (y no se ha ingresado ya en caja), el estado debe quedar como "Pendiente ingresar a Caja" (o "Pendiente en Vinted (Brenda)" si es Brenda/Vinted) sin meter el dinero en state.cajaComun ni crear un movimiento de caja hasta que tú pulses Ingresar en Caja (o lo pases a Movimientos de caja).
-
-Al calcular computePendingBalances() y mostrar el listado de ventas:
-
-Contabilizar en el saldo pendiente de cada persona (Nene, Ale, David, Brenda) todas las ventas cuyo importe neto (netCollected) no esté marcado como "En caja común" / "Pasado a caja", restando únicamente lo ya ingresado mediante los abonos a caja o movimientos de ingreso vinculados.
-
-En el bloque de Ventas (y en el buscador/listado de ventas), mostrar un indicador claro de si cada venta ya está en Movimientos de caja o sigue pendiente de pasar a Caja común, junto con un botón rápido para Pasar a Movimientos de caja (que suma el importe a state.cajaComun, crea el movimiento en state.movimientosCaja y marca esa venta como ingresada en caja, dejando de aparecer como pendiente).
-
-Si me dices si quieres que las 6 ventas actuales que ya tienes guardadas se traten todas como pendientes de pasar a Movimientos de caja (o cuáles de ellas ya metiste en caja), te preparo el bloque exacto listo para pegar o aplicar.
-
-si hazlo con las 6 ventas.
-
-ademas,en movimientos de caja,sale un recuadro demasiado grande, ajustalo para que no sea tan grande y se vea mucho mejor.
-
-Si es ingreso pon recuadro en verde y si es gasto en rojo
-
-He preparado los cambios exactos en index.html para que:
-
-Las 6 ventas actuales y futuras queden pendientes de pasar a Caja común hasta que las pases a Movimientos de caja:
-
-En computePendingBalances(), cada venta cuyo estado no sea "En caja común" / "Pasado a caja" suma su importe neto (netCollected) al saldo pendiente de v.seller, restando solo lo ya ingresado mediante los abonos a caja vinculados (settledByPerson).
-
-En Ventas y contabilidad, además de los 4 recuadros de Saldos pendientes de ingresar a Caja común (Nene, Ale, David, Brenda), se incluye un bloque de Ventas realizadas (con las 6 ventas visibles directamente y filtrables por texto/fecha) donde cada venta pendiente de pasar a caja muestra su estado y un botón directo Pasar a Caja (que crea el movimiento en state.movimientosCaja, suma a state.cajaComun, marca la venta como pasada a caja y actualiza el saldo pendiente de esa persona al instante).
-
-Movimientos de caja más compactos y con color según ingreso o gasto:
-
-Cada fila de movimientosCaja se muestra como un recuadro compacto (padding: 7px 10px, margin-bottom: 6px, texto y botones en línea limpia) con borde/fondo suave en verde si amount >= 0 (ingreso) y en rojo si amount < 0 (gasto).
-
-Cambios listos para aplicar en index.html
-1. Estilos compactos y verde/rojo para movimientos de caja (dentro de <style>)
-Añade este CSS justo después de .card-dark:
-
-CSS
-    .mov-row-card {
-      border-radius: var(--radius-sm);
-      padding: 7px 10px;
-      margin-bottom: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-surface);
-    }
-    .mov-row-card.mov-in {
-      background: rgba(16, 185, 129, 0.12);
-      border-color: rgba(16, 185, 129, 0.42);
-    }
-    .mov-row-card.mov-out {
-      background: rgba(244, 63, 94, 0.12);
-      border-color: rgba(244, 63, 94, 0.42);
-    }
-2. Función auxiliar para pasar una venta concreta a Movimientos de caja y actualizar computePendingBalances()
-Reemplaza computePendingBalances() y añade moveSaleToCashBox(saleId) justo antes de undoCashMovement(movId):
-
-JavaScript
-      function computePendingBalances() {
-        const rawByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
-
-        state.ventas.forEach(function (v) {
-          const net = round2(v.netCollected);
-          const seller = ALL_PEOPLE.indexOf(v.seller) !== -1 ? v.seller : "Nene";
-          const alreadyInCash =
-            v.fundStatus === "En caja común" ||
-            v.fundStatus === "Pasado a caja";
-          if (!alreadyInCash && net > 0) {
-            rawByPerson[seller] = round2(rawByPerson[seller] + net);
-          }
-        });
-
-        const settledByPerson = {
-          Nene: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.Nene || 0
-          ),
-          Ale: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.Ale || 0
-          ),
-          David: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.David || 0
-          ),
-          Brenda: round2(
-            (state.liquidacionesParciales && state.liquidacionesParciales.brenda || 0) +
-            (state.liquidacionesParciales &&
-             state.liquidacionesParciales.socios &&
-             state.liquidacionesParciales.socios.Brenda || 0)
-          )
-        };
-
-        const pendingByPerson = {};
-        ALL_PEOPLE.forEach(function (p) {
-          pendingByPerson[p] = round2(Math.max(0, (rawByPerson[p] || 0) - (settledByPerson[p] || 0)));
-        });
-
-        return pendingByPerson;
-      }
-
-      function moveSaleToCashBox(saleId) {
-        const sale = state.ventas.find(function (v) { return v.id === saleId; });
-        if (!sale) return;
-        const alreadyInCash = sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja";
-        if (alreadyInCash) {
-          showToast("Esta venta ya está pasada a Caja común");
-          return;
-        }
-        const net = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
-        const seller = ALL_PEOPLE.indexOf(sale.seller) !== -1 ? sale.seller : "Nene";
-
-        sale.fundStatus = "Pasado a caja";
-        if (net > 0) {
-          state.cajaComun = round2(state.cajaComun + net);
-          state.movimientosCaja.unshift({
-            id: "mov_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
-            date: todayISO(),
-            type: "Ingreso venta",
-            person: seller,
-            amount: net,
-            note: sale.itemName + " (" + (sale.method || "Venta") + ")"
-          });
-        }
-        saveState();
-        render();
-        showToast("Pasados " + formatEur(net) + " de " + seller + " a Movimientos de caja");
-      }
-3. Mostrar las 6 ventas con opción de pasar a Movimientos de caja + recuadros compactos en verde/rojo en renderVentasTab
-En renderVentasTab(container):
-
-Muestra las ventas registradas (state.ventas, filtrables si escribes en el buscador o eliges fechas, y visibles todas por defecto cuando no hay filtro) con el botón Pasar a Caja mientras no estén pasadas a caja.
-
-En Movimientos de caja, sustituye el <div class="card-dark" style="margin-bottom:8px;"> por <div class="mov-row-card ' + (isPos ? "mov-in" : "mov-out") + '"> para que el recuadro sea compacto y quede verde en ingresos y rojo en gastos.
-
-Si prefieres que aplique estos cambios directamente sobre tu archivo completo y te lo devuelva listo para subir, dime y lo hacemos en el siguiente turno.
-
-si,ajustame siempre los cambios con el archivo completo y me lo devuelves
-
-Your HTML file is ready
-
-Icono de HTML
-index
- HTML 
-Cambios aplicados en index.html
-Saldo pendiente mientras no se pase a Movimientos de caja: computePendingBalances() suma al saldo pendiente de quien realizó la venta (Nene, Ale, David, Brenda) toda venta cuyo estado no sea "En caja común" ni "Pasado a caja", descontando solo los ingresos ya registrados en caja (liquidacionesParciales). Las ventas registradas siguen apareciendo como pendientes hasta que pulses Pasar a Caja (o Ingresar en Caja en el recuadro de la persona).
-
-Botón "Pasar a Caja" en cada venta: en la pestaña Ventas, cada venta pendiente muestra el botón Pasar a Caja, que suma el importe neto a cajaComun, crea el movimiento en movimientosCaja y marca la venta como pasada a caja para que deje de sumar al saldo pendiente. Si deshaces ese movimiento de caja, la venta vuelve automáticamente a quedar pendiente.
-
-Movimientos de caja más compactos y con color según ingreso o gasto: se ha añadido la clase .mov-row-card con padding y márgenes compactos, coloreando en verde (.mov-in) los ingresos (amount >= 0) y en rojo (.mov-out) los gastos (amount < 0).
-
-En ventas realizadas,solo quiero que aparezca el buscador,y al lado de cada venta,poder modificar quien hizo la venta y la cantidad.
-
-Tambien que pueda elegir si esta pendiente de ingresar a la caja.
-
-Your HTML file is ready
-
-Icono de HTML
-index
- HTML 
-Cambios aplicados en Ventas realizadas
-Solo buscador por defecto: el bloque de Ventas realizadas muestra únicamente el buscador (por texto o rango de fechas) y solo despliega las filas coincidentes al buscar o filtrar.
-
-Edición directa en cada venta: al lado de cada venta encontrada puedes cambiar al instante:
-
-Quien vendió (Nene, Ale, David, Brenda), actualizando automáticamente el saldo pendiente de esa persona.
-
-Cantidad (€), recalculando el beneficio neto y ajustando la caja común si la venta ya estaba en caja.
-
-Estado caja (Pendiente de ingresar o En caja común), pasando el importe a caja común o devolviéndolo a pendiente según elijas.
-
-Mejorar la pestaña de pedidos. He realizado un pedido en el intermediario OOP BUY. Entonces, ¿cómo hago de la manera más fácil para subirlo todo?
-
-Your HTML file is ready
-
-Icono de HTML
-index
- HTML 
-Mejoras en la pestaña Pedidos
-Resumen rápido arriba: muestra de un vistazo cuántos pedidos están En camino, cuántos Recibidos y la Inversión en pedidos acumulada.
-
-Analizador de texto más flexible: ahora detecta mejor líneas sueltas o bloques copiados de Oopbuy (incluyendo talla, peso en gramos, precio o moneda CNY/€, y referencia del pedido si aparece en el texto).
-
-La forma más rápida de subir un pedido de Oopbuy
-Ve a Pedidos y pulsa Importar pedido Oopbuy.
-
-Introduce la Referencia (si no la detecta sola), el Envío internacional (€) y elige si prorratear por peso (g) o a partes iguales. Si los precios base están en yuanes, activa Precios base en Yuanes (CNY).
-
-Pega tus líneas en el cuadro de texto (por ejemplo en formato Nombre | Talla | Peso_g | Precio | Cant. o pegando la lista/captura transcrita) y pulsa Analizar texto pegado.
-
-Revisa rápidamente las filas en la tabla —el Envío ud. y el Coste real ud. se calculan solos— y pulsa:
-
-Guardar en Pedidos (En camino) si el paquete aún no te ha llegado y quieres pasarlo a stock después con Pasar pedido recibido a Stock.
-
-Guardar y pasar directo a Stock si ya lo tienes contigo y quieres crear las prendas disponibles de inmediato.
-
-Sí, pero yo me refiero a en el punto tres, pega tus líneas. ¿De dónde saco esas líneas? ¿Tengo que escribirlas yo a mano?
-
-No tienes que escribirlas a mano si no quieres: la forma más rápida es copiar el texto directamente desde tu pedido o paquete en Oopbuy (en la web o en la app) y pegarlo tal cual en el cuadro.
-
-De dónde sacar las líneas sin teclearlas
-Desde la lista de tu pedido / paquete en Oopbuy: selecciona y copia el bloque de cada prenda (donde suele aparecer el nombre/título, la talla, el peso en gramos o g, el precio y la cantidad).
-
-Desde un mensaje, nota o captura transcrita: si ya tienes el resumen del pedido en algún chat, nota o texto copiado, pégalo directamente ahí; el analizador intenta agrupar líneas sueltas de talla, peso o precio con su prenda correspondiente.
-
-Cuándo sí conviene escribir o ajustar algo a mano
-Si al copiar desde Oopbuy el texto sale muy sucio, partido o sin el peso/precio de alguna prenda, ahí es más rápido tocar directamente la fila en la tabla de abajo o escribir una línea corta con barras verticales (|), por ejemplo:
-Chándal entrenamiento negro | L | 650g | 14.50 | 1
-
-Si solo quieres probar cómo queda o tienes un lote parecido al de ejemplo, también puedes pulsar Cargar lote de capturas y editar únicamente los nombres, tallas, pesos o precios.
-
-Si quieres, pega aquí mismo el texto tal como te sale en Oopbuy y revisamos cómo lo interpreta o cómo dejarlo listo de un tirón.
-
-Asi sale
-
-¡Qué buena captura! Con esa pantalla de Oopbuy (detalles de envío) se ve clarísimo cómo te sale. En esa vista de paquete (Y2612052037149340 / tracking 0082800082909727768412) Oopbuy junta el peso total del paquete (1399 g) y el coste total de envío (€24.56), así que lo más fácil y sin escribir nada a mano es subir directamente las capturas de pantalla (o arrastrarlas) en la app, y que Sportflit lea las fotos y extraiga automáticamente todas las prendas, tallas, pesos, precios y miniaturas.
-
-Vamos a añadir en el modal Importar pedido Oopbuy un botón de Importar desde capturas de Oopbuy (con lectura automática OCR + detección inteligente de las líneas de esa pantalla, incluido el tracking 0082800082909727768412, el envío 24,56 € y el lote del paquete) para que no tengas que teclear nada.
-
-Qué acabo de añadir al modal de importar
-Subida de capturas de Oopbuy (Seleccionar capturas): puedes elegir una o varias capturas de la pantalla de detalles de envío de Oopbuy desde el ordenador o el móvil; lee automáticamente el texto de la captura (tracking, peso, envío €24.56, colores y tallas) y rellena la tabla.
-
-Soporte para el formato real de la tabla de Oopbuy: si seleccionas con el ratón desde Football training uniforms... hasta el precio final (€24.56) y haces Ctrl+C -> Ctrl+V en el cuadro de texto, ahora el analizador reconoce las columnas tabuladas de Oopbuy (ID, Cantidad, Peso en gramos, Dimensiones 40*34*13, Categoría y €24.56 de envío) sin confundirlas con el precio de la prenda.
-
-Cómo hacerlo ahora en 2 pasos (sin escribir a mano)
-En esa misma pantalla de Oopbuy (detalles de envío), haz captura de pantalla (o selecciona con el ratón desde el nombre de la prenda hasta €24.56 y pulsa Ctrl+C).
-
-En Sportflit ve a Pedidos -> Importar pedido Oopbuy y:
-
-O bien pulsa Subir capturas de Oopbuy y elige las capturas,
-
-O bien pega (Ctrl+V) lo copiado y pulsa Analizar texto pegado.
-
-Si tienes más prendas debajo en ese mismo paquete Y2612052037149340 (veo que pone cantidad 2 y 1399 g en total), pásame la captura de las prendas que hay dentro y te lo dejo todo cuadrado.
-
-Es decir, me vas a añadir una opción para subir las imágenes y que la aplicación ya me ponga directamente toda la información.
-
-Your HTML file is ready
-
-Icono de HTML
-index
- HTML 
-Sí, exactamente eso: ahora en Pedidos -> Importar pedido Oopbuy tienes arriba del todo el botón Subir capturas de Oopbuy para seleccionar una o varias imágenes (capturas de pantalla desde el ordenador o el móvil) y que la aplicación lea automáticamente el contenido y te rellene la tabla.
-
-Cómo funciona al subir tus capturas
-Entra en Pedidos y pulsa Importar pedido Oopbuy.
-
-Pulsa Subir capturas de Oopbuy y elige las capturas de tu pedido o de la pantalla de detalles de envío de Oopbuy (puedes seleccionar varias a la vez).
-
-La app analiza las imágenes y rellena de forma automática:
-
-La referencia / número de seguimiento (0082800082909727768412 o Y2612052037149340).
-
-El envío internacional (€) si aparece en la captura (por ejemplo 24,56 €).
-
-Cada prenda, detectando su color/nombre, talla (Size: XL), peso por unidad (g) y cantidad.
-
-Solo tendrás que revisar si falta algún precio base de la prenda (en la pantalla de detalles de envío de Oopbuy no sale el precio individual de cada artículo, solo el envío del paquete) y pulsar Guardar en Pedidos (En camino) o Guardar y pasar directo a Stock.
-
-(Consejo para que el OCR lo lea a la primera: mejor captura de pantalla directa del ordenador o del móvil que foto hecha a la pantalla con la cámara).
-
-
-
-
-
-
-
-Gemini es una IA y puede cometer errores, incluso sobre personas. Tu privacidad y GeminiSe abre en una ventana nueva
-
-Convertir chat a PDF
-Convertir chat a PDF
-Abrir este chat en Acrobat
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1885,7 +1536,7 @@ Abrir este chat en Acrobat
       /* Limpia referencias repetitivas a ubicaciones dentro de la descripción */
       function cleanProductDescription(rawName, category) {
         let text = String(rawName == null ? "" : rawName).trim();
-        const locPattern = / (trasmallo|nene|ale|david|brenda) /gi;
+        const locPattern = /(trasmallo|nene|ale|david|brenda)/gi;
         text = text
           .replace(locPattern, "")
           .replace(/\s*[\/|\-–•]\s*(?=[\/|\-–•]|$)/g, " ")
@@ -1910,9 +1561,9 @@ Abrir este chat en Acrobat
             return SIZES[i];
           }
         }
-        const numMatch = cleaned.match(/ (10|12|14|16|18) /);
+        const numMatch = cleaned.match(/(10|12|14|16|18)/);
         if (numMatch) return numMatch[1];
-        const alphaMatch = upper.match(/ (XXL|XL|XS|S|M|L) /);
+        const alphaMatch = upper.match(/(XXL|XL|XS|S|M|L)/);
         if (alphaMatch) return alphaMatch[1];
         return cleaned;
       }
@@ -3080,7 +2731,7 @@ Abrir este chat en Acrobat
           }
 
           let qty = 1;
-          const qtyMatch = line.match(/(?: x\s*(\d+)|(\d+)\s*(?:uds?|pcs|unidades)|qty[:\s]*(\d+))/i);
+          const qtyMatch = line.match(/(?:x\s*(\d+)|(\d+)\s*(?:uds?|pcs|unidades)|qty[:\s]*(\d+))/i);
           if (qtyMatch) {
             qty = Math.max(1, parseInt(qtyMatch[1] || qtyMatch[2] || qtyMatch[3], 10) || 1);
           }
@@ -3093,7 +2744,7 @@ Abrir este chat en Acrobat
           if (currencyMatch) {
             price = parseFloat((currencyMatch[1] || currencyMatch[2]).replace(",", ".")) || 0;
           } else {
-            const nums = line.match(/ \d+[.,]\d{1,4} /g);
+            const nums = line.match(/\d+[.,]\d{1,4}/g);
             if (nums && nums.length > 0) {
               price = parseFloat(nums[nums.length - 1].replace(",", ".")) || 0;
             }
@@ -3102,8 +2753,8 @@ Abrir este chat en Acrobat
           let stripped = line
             .replace(/(?:[¥€$]|CNY|EUR|RMB)\s*\d+(?:[.,]\d+)?/gi, "")
             .replace(/\d+(?:[.,]\d+)?\s*(?:[¥€$]|CNY|EUR|RMB)/gi, "")
-            .replace(/\d+(?:[.,]\d+)?\s*(?:g|gr|gramos|kg) /gi, "")
-            .replace(/(?: x\s*\d+|\d+\s*(?:uds?|pcs|unidades)|qty[:\s]*\d+)/gi, "")
+            .replace(/\d+(?:[.,]\d+)?\s*(?:g|gr|gramos|kg)/gi, "")
+            .replace(/(?:x\s*\d+|\d+\s*(?:uds?|pcs|unidades)|qty[:\s]*\d+)/gi, "")
             .replace(/\s{2,}/g, " ")
             .replace(/^[-–•*|\s]+|[-–•*|\s]+$/g, "")
             .trim();
