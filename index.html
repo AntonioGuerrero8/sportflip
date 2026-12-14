@@ -320,6 +320,24 @@
       padding: 11px;
     }
 
+    .mov-row-card {
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      margin-bottom: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+    }
+
+    .mov-row-card.mov-in {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.44);
+    }
+
+    .mov-row-card.mov-out {
+      background: rgba(244, 63, 94, 0.12);
+      border-color: rgba(244, 63, 94, 0.44);
+    }
+
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr;
@@ -2114,11 +2132,11 @@
         const netCollected = round2(Math.max(0, finalPrice - shippingCost));
         const netProfit = round2(finalPrice - round2(item.cost || 0) - shippingCost);
 
-        let fundStatus = "En caja común";
-        if (seller === "Brenda" || method === "Vinted") {
+        let fundStatus = "Pendiente ingresar a Caja";
+        if (method === "Directo a Caja común") {
+          fundStatus = "En caja común";
+        } else if (seller === "Brenda" || method === "Vinted") {
           fundStatus = "Pendiente en Vinted (Brenda)";
-        } else if (method !== "Directo a Caja común") {
-          fundStatus = "Pendiente ingresar a Caja";
         }
 
         const wasVinted = Boolean(item.publishedVinted);
@@ -3380,12 +3398,13 @@
         const rawByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
 
         state.ventas.forEach(function (v) {
-          const net = round2(v.netCollected);
-          const isPending =
-            v.fundStatus === "Pendiente ingresar a Caja" ||
-            v.fundStatus === "Pendiente en Vinted (Brenda)";
-          if (isPending && rawByPerson[v.seller] != null) {
-            rawByPerson[v.seller] = round2(rawByPerson[v.seller] + net);
+          const net = round2(v.netCollected != null ? v.netCollected : v.salePrice);
+          const seller = ALL_PEOPLE.indexOf(v.seller) !== -1 ? v.seller : "Nene";
+          const alreadyInCash =
+            v.fundStatus === "En caja común" ||
+            v.fundStatus === "Pasado a caja";
+          if (!alreadyInCash && net > 0) {
+            rawByPerson[seller] = round2(rawByPerson[seller] + net);
           }
         });
 
@@ -3419,6 +3438,34 @@
         });
 
         return pendingByPerson;
+      }
+
+      function moveSaleToCashBox(saleId) {
+        const sale = state.ventas.find(function (v) { return v.id === saleId; });
+        if (!sale) return;
+        const alreadyInCash = sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja";
+        if (alreadyInCash) {
+          showToast("Esta venta ya está pasada a Movimientos de caja");
+          return;
+        }
+        const net = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
+        const seller = ALL_PEOPLE.indexOf(sale.seller) !== -1 ? sale.seller : "Nene";
+
+        sale.fundStatus = "Pasado a caja";
+        if (net > 0) {
+          state.cajaComun = round2(state.cajaComun + net);
+          state.movimientosCaja.unshift({
+            id: "mov_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+            date: todayISO(),
+            type: "Ingreso venta",
+            person: seller,
+            amount: net,
+            note: sale.itemName + " (" + (sale.method || "Venta") + ")"
+          });
+        }
+        saveState();
+        render();
+        showToast("Pasados " + formatEur(net) + " de " + seller + " a Movimientos de caja");
       }
 
       /* ======================================================================
@@ -3478,6 +3525,17 @@
             }
             return ord;
           });
+        }
+
+        if (mov.type === "Ingreso venta" && amt > 0) {
+          const matchingSale = state.ventas.find(function (v) {
+            return (v.fundStatus === "Pasado a caja" || v.fundStatus === "En caja común") &&
+              round2(v.netCollected != null ? v.netCollected : v.salePrice) === amt &&
+              (!mov.note || mov.note.indexOf(v.itemName) !== -1);
+          });
+          if (matchingSale) {
+            matchingSale.fundStatus = matchingSale.seller === "Brenda" ? "Pendiente en Vinted (Brenda)" : "Pendiente ingresar a Caja";
+          }
         }
 
         state.movimientosCaja.splice(idx, 1);
@@ -3594,37 +3652,42 @@
         html += '</div>';
 
         /* ====================================================================
-           BUSCADOR DE HISTORIAL DE VENTAS (SOLO MUESTRA RESULTADOS AL BUSCAR)
+           VENTAS REALIZADAS (PENDIENTES DE PASAR A CAJA Y BUSCADOR)
            ==================================================================== */
         const sQuery = salesFilters.search.trim().toLowerCase();
         const fromD = salesFilters.fromDate;
         const toD = salesFilters.toDate;
         const hasSearchCriteria = Boolean(sQuery || fromD || toD);
 
-        const matchedSales = hasSearchCriteria
-          ? state.ventas.filter(function (v) {
-              const vDate = String(v.date || "");
-              if (fromD && vDate && vDate < fromD) return false;
-              if (toD && vDate && vDate > toD) return false;
-              if (sQuery) {
-                const hay = (
-                  (v.itemName || "") + " " +
-                  (v.seller || "") + " " +
-                  (v.method || "") + " " +
-                  (v.size || "") + " " +
-                  (v.category || "") + " " +
-                  vDate
-                ).toLowerCase();
-                if (hay.indexOf(sQuery) === -1) return false;
-              }
-              return true;
-            })
-          : [];
+        const matchedSales = state.ventas.filter(function (v) {
+          const vDate = String(v.date || "");
+          if (fromD && vDate && vDate < fromD) return false;
+          if (toD && vDate && vDate > toD) return false;
+          if (sQuery) {
+            const hay = (
+              (v.itemName || "") + " " +
+              (v.seller || "") + " " +
+              (v.method || "") + " " +
+              (v.size || "") + " " +
+              (v.category || "") + " " +
+              vDate
+            ).toLowerCase();
+            if (hay.indexOf(sQuery) === -1) return false;
+          }
+          return true;
+        });
+
+        const pendingSalesCount = state.ventas.filter(function (v) {
+          return v.fundStatus !== "En caja común" && v.fundStatus !== "Pasado a caja";
+        }).length;
 
         html += '<div class="card">';
         html += '  <div class="section-header" style="margin-bottom:10px;">';
-        html += '    <h3 class="section-title" style="font-size:1rem;">Buscador de historial de ventas</h3>';
-        html += '    <span class="badge tabular">' + state.ventas.length + ' ventas guardadas</span>';
+        html += '    <h3 class="section-title" style="font-size:1rem;">Ventas realizadas</h3>';
+        html += '    <div style="display:flex; gap:6px; flex-wrap:wrap;">';
+        html += '      <span class="badge badge-amber tabular">' + pendingSalesCount + ' pendientes de caja</span>';
+        html += '      <span class="badge tabular">' + state.ventas.length + ' total</span>';
+        html += '    </div>';
         html += '  </div>';
 
         html += '  <div class="card-dark">';
@@ -3636,24 +3699,26 @@
         html += '    </div>';
         html += '  </div>';
 
-        if (!hasSearchCriteria) {
-          html += '<div style="font-size:0.78rem; color:var(--text-dim); margin-top:8px;">Escribe un término o selecciona una fecha para consultar las ventas registradas.</div>';
+        if (state.ventas.length === 0) {
+          html += '<div class="empty-state" style="padding:14px;">No hay ventas registradas todavía.</div>';
         } else if (matchedSales.length === 0) {
           html += '<div class="empty-state" style="padding:14px;">No se encontraron ventas con ese filtro.</div>';
         } else {
-          html += '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">Resultados encontrados: <strong class="tabular">' + matchedSales.length + '</strong></div>';
-          html += '<div class="table-wrap" style="margin-top:6px;">';
+          if (hasSearchCriteria) {
+            html += '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">Resultados encontrados: <strong class="tabular">' + matchedSales.length + '</strong></div>';
+          }
+          html += '<div class="table-wrap" style="margin-top:8px;">';
           html += '  <table class="sales-table tabular">';
           html += '    <thead>';
           html += '      <tr>';
-          html += '        <th style="width:48px;">Foto</th>';
+          html += '        <th style="width:46px;">Foto</th>';
           html += '        <th>Fecha</th>';
           html += '        <th>Prenda</th>';
           html += '        <th>Socio / Pago</th>';
           html += '        <th>Venta</th>';
-          html += '        <th>Coste / Envío</th>';
-          html += '        <th>Beneficio neto</th>';
-          html += '        <th>Acción</th>';
+          html += '        <th>Beneficio</th>';
+          html += '        <th>Caja común</th>';
+          html += '        <th>Acciones</th>';
           html += '      </tr>';
           html += '    </thead>';
           html += '    <tbody>';
@@ -3661,15 +3726,22 @@
           matchedSales.forEach(function (v) {
             const profitColor = Number(v.netProfit) >= 0 ? "var(--emerald)" : "var(--rose)";
             const salePhoto = v.photo || generateThumbForProduct(v.itemName, v.category);
+            const alreadyInCash = v.fundStatus === "En caja común" || v.fundStatus === "Pasado a caja";
             html += '<tr>';
             html += '  <td>' + (salePhoto ? '<img class="sale-thumb-sm" src="' + escapeHtml(salePhoto) + '" alt="" />' : '—') + '</td>';
             html += '  <td style="white-space:nowrap; color:var(--text-muted);">' + escapeHtml(v.date || "") + '</td>';
             html += '  <td><strong style="color:#fff;">' + escapeHtml(v.itemName) + '</strong> <span style="color:var(--text-dim);">(' + escapeHtml(v.size || "") + ')</span></td>';
             html += '  <td><span class="badge badge-blue">' + escapeHtml(v.seller) + '</span> <span style="color:var(--text-muted); font-size:0.74rem;">' + escapeHtml(v.method || "") + '</span></td>';
             html += '  <td style="font-weight:700;">' + formatEur(v.salePrice) + '</td>';
-            html += '  <td style="color:var(--text-muted); font-size:0.74rem;">' + formatEur(v.cost) + ' / ' + formatEur(v.shippingCost) + '</td>';
             html += '  <td style="font-weight:800; color:' + profitColor + ';">' + formatEur(v.netProfit) + '</td>';
-            html += '  <td><button type="button" class="btn btn-danger btn-sm" data-del-sale="' + v.id + '">Deshacer</button></td>';
+            html += '  <td>';
+            if (alreadyInCash) {
+              html += '<span class="badge badge-emerald">En caja</span>';
+            } else {
+              html += '<button type="button" class="btn btn-primary btn-sm" data-move-sale-cash="' + escapeHtml(v.id) + '">Pasar a Caja</button>';
+            }
+            html += '  </td>';
+            html += '  <td><button type="button" class="btn btn-danger btn-sm" data-del-sale="' + escapeHtml(v.id) + '">Deshacer</button></td>';
             html += '</tr>';
           });
 
@@ -3679,7 +3751,7 @@
         }
         html += '</div>';
 
-        /* Movimientos de caja con botones de Deshacer, Modificar y Eliminar */
+        /* Movimientos de caja compactos en verde (ingreso) o rojo (gasto) */
         html += '<div class="card">';
         html += '  <h3 class="section-title" style="font-size:1rem; margin-bottom:10px;">Movimientos de caja</h3>';
         html += '  <form id="manualCashForm" class="grid-4" style="margin-bottom:10px;">';
@@ -3704,8 +3776,8 @@
         } else {
           state.movimientosCaja.forEach(function (m) {
             const isPos = Number(m.amount) >= 0;
-            html += '<div class="card-dark" style="margin-bottom:8px;">';
-            html += '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.8rem;">';
+            html += '<div class="mov-row-card ' + (isPos ? "mov-in" : "mov-out") + '">';
+            html += '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.78rem;">';
             html += '    <div style="min-width:0; flex:1;">';
             html += '      <span style="color:var(--text-dim);">' + escapeHtml(m.date) + '</span> · ';
             html += '      <strong>' + escapeHtml(m.type) + '</strong> (' + escapeHtml(m.person) + ')';
@@ -3713,11 +3785,11 @@
               html += ' — <span style="color:var(--text-muted);">' + escapeHtml(m.note) + '</span>';
             }
             html += '    </div>';
-            html += '    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">';
-            html += '      <span class="tabular" style="font-weight:800; white-space:nowrap; color:' + (isPos ? "var(--emerald)" : "var(--rose)") + ';">' + (isPos ? "+" : "") + formatEur(m.amount) + '</span>';
-            html += '      <button type="button" class="btn btn-amber btn-sm" data-undo-mov="' + escapeHtml(m.id) + '">Deshacer</button>';
-            html += '      <button type="button" class="btn btn-sm" data-edit-mov="' + escapeHtml(m.id) + '">Modificar</button>';
-            html += '      <button type="button" class="btn btn-danger btn-sm" data-del-mov="' + escapeHtml(m.id) + '">Eliminar</button>';
+            html += '    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">';
+            html += '      <span class="tabular" style="font-weight:800; white-space:nowrap; color:' + (isPos ? "#6ee7b7" : "#fda4af") + ';">' + (isPos ? "+" : "") + formatEur(m.amount) + '</span>';
+            html += '      <button type="button" class="btn btn-amber btn-sm" style="padding:4px 8px; min-height:28px; font-size:0.72rem;" data-undo-mov="' + escapeHtml(m.id) + '">Deshacer</button>';
+            html += '      <button type="button" class="btn btn-sm" style="padding:4px 8px; min-height:28px; font-size:0.72rem;" data-edit-mov="' + escapeHtml(m.id) + '">Modificar</button>';
+            html += '      <button type="button" class="btn btn-danger btn-sm" style="padding:4px 8px; min-height:28px; font-size:0.72rem;" data-del-mov="' + escapeHtml(m.id) + '">Eliminar</button>';
             html += '    </div>';
             html += '  </div>';
             html += '</div>';
@@ -3861,6 +3933,12 @@
             render();
           });
         }
+
+        container.querySelectorAll("[data-move-sale-cash]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            moveSaleToCashBox(btn.getAttribute("data-move-sale-cash"));
+          });
+        });
 
         container.querySelectorAll("[data-del-sale]").forEach(function (btn) {
           btn.addEventListener("click", function () {
