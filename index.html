@@ -3652,42 +3652,37 @@
         html += '</div>';
 
         /* ====================================================================
-           VENTAS REALIZADAS (PENDIENTES DE PASAR A CAJA Y BUSCADOR)
+           VENTAS REALIZADAS (SOLO BUSCADOR + EDICIÓN INLINE DE SOCIO, IMPORTE Y ESTADO CAJA)
            ==================================================================== */
         const sQuery = salesFilters.search.trim().toLowerCase();
         const fromD = salesFilters.fromDate;
         const toD = salesFilters.toDate;
         const hasSearchCriteria = Boolean(sQuery || fromD || toD);
 
-        const matchedSales = state.ventas.filter(function (v) {
-          const vDate = String(v.date || "");
-          if (fromD && vDate && vDate < fromD) return false;
-          if (toD && vDate && vDate > toD) return false;
-          if (sQuery) {
-            const hay = (
-              (v.itemName || "") + " " +
-              (v.seller || "") + " " +
-              (v.method || "") + " " +
-              (v.size || "") + " " +
-              (v.category || "") + " " +
-              vDate
-            ).toLowerCase();
-            if (hay.indexOf(sQuery) === -1) return false;
-          }
-          return true;
-        });
-
-        const pendingSalesCount = state.ventas.filter(function (v) {
-          return v.fundStatus !== "En caja común" && v.fundStatus !== "Pasado a caja";
-        }).length;
+        const matchedSales = hasSearchCriteria
+          ? state.ventas.filter(function (v) {
+              const vDate = String(v.date || "");
+              if (fromD && vDate && vDate < fromD) return false;
+              if (toD && vDate && vDate > toD) return false;
+              if (sQuery) {
+                const hay = (
+                  (v.itemName || "") + " " +
+                  (v.seller || "") + " " +
+                  (v.method || "") + " " +
+                  (v.size || "") + " " +
+                  (v.category || "") + " " +
+                  vDate
+                ).toLowerCase();
+                if (hay.indexOf(sQuery) === -1) return false;
+              }
+              return true;
+            })
+          : [];
 
         html += '<div class="card">';
         html += '  <div class="section-header" style="margin-bottom:10px;">';
         html += '    <h3 class="section-title" style="font-size:1rem;">Ventas realizadas</h3>';
-        html += '    <div style="display:flex; gap:6px; flex-wrap:wrap;">';
-        html += '      <span class="badge badge-amber tabular">' + pendingSalesCount + ' pendientes de caja</span>';
-        html += '      <span class="badge tabular">' + state.ventas.length + ' total</span>';
-        html += '    </div>';
+        html += '    <span class="badge tabular">' + state.ventas.length + ' ventas guardadas</span>';
         html += '  </div>';
 
         html += '  <div class="card-dark">';
@@ -3699,48 +3694,42 @@
         html += '    </div>';
         html += '  </div>';
 
-        if (state.ventas.length === 0) {
-          html += '<div class="empty-state" style="padding:14px;">No hay ventas registradas todavía.</div>';
+        if (!hasSearchCriteria) {
+          html += '<div style="font-size:0.78rem; color:var(--text-dim); margin-top:8px;">Escribe un término o selecciona una fecha para ver y editar las ventas.</div>';
         } else if (matchedSales.length === 0) {
           html += '<div class="empty-state" style="padding:14px;">No se encontraron ventas con ese filtro.</div>';
         } else {
-          if (hasSearchCriteria) {
-            html += '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">Resultados encontrados: <strong class="tabular">' + matchedSales.length + '</strong></div>';
-          }
-          html += '<div class="table-wrap" style="margin-top:8px;">';
+          html += '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">Resultados: <strong class="tabular">' + matchedSales.length + '</strong></div>';
+          html += '<div class="table-wrap" style="margin-top:6px;">';
           html += '  <table class="sales-table tabular">';
           html += '    <thead>';
           html += '      <tr>';
-          html += '        <th style="width:46px;">Foto</th>';
-          html += '        <th>Fecha</th>';
-          html += '        <th>Prenda</th>';
-          html += '        <th>Socio / Pago</th>';
-          html += '        <th>Venta</th>';
-          html += '        <th>Beneficio</th>';
-          html += '        <th>Caja común</th>';
-          html += '        <th>Acciones</th>';
+          html += '        <th>Fecha / Prenda</th>';
+          html += '        <th style="min-width:110px;">Quien vendió</th>';
+          html += '        <th style="min-width:105px;">Cantidad (€)</th>';
+          html += '        <th style="min-width:165px;">Estado caja</th>';
+          html += '        <th>Acción</th>';
           html += '      </tr>';
           html += '    </thead>';
           html += '    <tbody>';
 
           matchedSales.forEach(function (v) {
-            const profitColor = Number(v.netProfit) >= 0 ? "var(--emerald)" : "var(--rose)";
-            const salePhoto = v.photo || generateThumbForProduct(v.itemName, v.category);
-            const alreadyInCash = v.fundStatus === "En caja común" || v.fundStatus === "Pasado a caja";
+            const currentSeller = ALL_PEOPLE.indexOf(v.seller) !== -1 ? v.seller : "Nene";
+            const isPendingCash = v.fundStatus !== "En caja común" && v.fundStatus !== "Pasado a caja";
+            const currentAmount = round2(v.salePrice != null ? v.salePrice : v.netCollected);
+
             html += '<tr>';
-            html += '  <td>' + (salePhoto ? '<img class="sale-thumb-sm" src="' + escapeHtml(salePhoto) + '" alt="" />' : '—') + '</td>';
-            html += '  <td style="white-space:nowrap; color:var(--text-muted);">' + escapeHtml(v.date || "") + '</td>';
-            html += '  <td><strong style="color:#fff;">' + escapeHtml(v.itemName) + '</strong> <span style="color:var(--text-dim);">(' + escapeHtml(v.size || "") + ')</span></td>';
-            html += '  <td><span class="badge badge-blue">' + escapeHtml(v.seller) + '</span> <span style="color:var(--text-muted); font-size:0.74rem;">' + escapeHtml(v.method || "") + '</span></td>';
-            html += '  <td style="font-weight:700;">' + formatEur(v.salePrice) + '</td>';
-            html += '  <td style="font-weight:800; color:' + profitColor + ';">' + formatEur(v.netProfit) + '</td>';
-            html += '  <td>';
-            if (alreadyInCash) {
-              html += '<span class="badge badge-emerald">En caja</span>';
-            } else {
-              html += '<button type="button" class="btn btn-primary btn-sm" data-move-sale-cash="' + escapeHtml(v.id) + '">Pasar a Caja</button>';
-            }
-            html += '  </td>';
+            html += '  <td><div style="color:var(--text-dim); font-size:0.7rem;">' + escapeHtml(v.date || "") + '</div><strong style="color:#fff;">' + escapeHtml(v.itemName) + '</strong> <span style="color:var(--text-dim);">(' + escapeHtml(v.size || "") + ')</span></td>';
+            html += '  <td><select data-sale-seller="' + escapeHtml(v.id) + '" style="padding:4px 6px; min-height:30px; font-size:0.76rem;">';
+            ALL_PEOPLE.forEach(function (p) {
+              html += '<option value="' + p + '"' + (currentSeller === p ? " selected" : "") + '>' + p + '</option>';
+            });
+            html += '  </select></td>';
+            html += '  <td><input type="number" step="0.01" min="0" data-sale-amount="' + escapeHtml(v.id) + '" value="' + currentAmount.toFixed(2) + '" style="padding:4px 6px; min-height:30px; font-size:0.76rem;" /></td>';
+            html += '  <td><select data-sale-cashstatus="' + escapeHtml(v.id) + '" style="padding:4px 6px; min-height:30px; font-size:0.76rem;">';
+            html += '    <option value="pending"' + (isPendingCash ? " selected" : "") + '>Pendiente de ingresar</option>';
+            html += '    <option value="in_cash"' + (!isPendingCash ? " selected" : "") + '>En caja común</option>';
+            html += '  </select></td>';
             html += '  <td><button type="button" class="btn btn-danger btn-sm" data-del-sale="' + escapeHtml(v.id) + '">Deshacer</button></td>';
             html += '</tr>';
           });
@@ -3934,9 +3923,97 @@
           });
         }
 
-        container.querySelectorAll("[data-move-sale-cash]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            moveSaleToCashBox(btn.getAttribute("data-move-sale-cash"));
+        container.querySelectorAll("[data-sale-seller]").forEach(function (sel) {
+          sel.addEventListener("change", function () {
+            const saleId = sel.getAttribute("data-sale-seller");
+            const sale = state.ventas.find(function (v) { return v.id === saleId; });
+            if (!sale) return;
+            sale.seller = sel.value;
+            saveState();
+            render();
+            showToast("Vendedor actualizado a " + sale.seller);
+          });
+        });
+
+        container.querySelectorAll("[data-sale-amount]").forEach(function (inp) {
+          inp.addEventListener("change", function () {
+            const saleId = inp.getAttribute("data-sale-amount");
+            const sale = state.ventas.find(function (v) { return v.id === saleId; });
+            if (!sale) return;
+            const newPrice = Math.max(0, round2(parseFloat(inp.value) || 0));
+            const shipCost = round2(sale.shippingCost || 0);
+            const oldNet = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
+            const newNet = round2(Math.max(0, newPrice - shipCost));
+            const alreadyInCash = sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja";
+
+            sale.salePrice = newPrice;
+            sale.netCollected = newNet;
+            sale.netProfit = round2(newPrice - round2(sale.cost || 0) - shipCost);
+
+            if (alreadyInCash) {
+              const diff = round2(newNet - oldNet);
+              state.cajaComun = round2(state.cajaComun + diff);
+              if (diff !== 0) {
+                state.movimientosCaja.unshift({
+                  id: "mov_" + Date.now(),
+                  date: todayISO(),
+                  type: "Ajuste venta",
+                  person: sale.seller,
+                  amount: diff,
+                  note: sale.itemName + " (nuevo importe: " + formatEur(newPrice) + ")"
+                });
+              }
+            }
+
+            saveState();
+            render();
+            showToast("Cantidad actualizada a " + formatEur(newPrice));
+          });
+        });
+
+        container.querySelectorAll("[data-sale-cashstatus]").forEach(function (sel) {
+          sel.addEventListener("change", function () {
+            const saleId = sel.getAttribute("data-sale-cashstatus");
+            const sale = state.ventas.find(function (v) { return v.id === saleId; });
+            if (!sale) return;
+            const wantInCash = sel.value === "in_cash";
+            const alreadyInCash = sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja";
+            const net = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
+            const seller = ALL_PEOPLE.indexOf(sale.seller) !== -1 ? sale.seller : "Nene";
+
+            if (wantInCash && !alreadyInCash) {
+              sale.fundStatus = "Pasado a caja";
+              if (net > 0) {
+                state.cajaComun = round2(state.cajaComun + net);
+                state.movimientosCaja.unshift({
+                  id: "mov_" + Date.now(),
+                  date: todayISO(),
+                  type: "Ingreso venta",
+                  person: seller,
+                  amount: net,
+                  note: sale.itemName
+                });
+              }
+              saveState();
+              render();
+              showToast("Venta marcada como En caja común");
+            } else if (!wantInCash && alreadyInCash) {
+              sale.fundStatus = seller === "Brenda" ? "Pendiente en Vinted (Brenda)" : "Pendiente ingresar a Caja";
+              if (net > 0) {
+                state.cajaComun = round2(state.cajaComun - net);
+                state.movimientosCaja.unshift({
+                  id: "mov_" + Date.now(),
+                  date: todayISO(),
+                  type: "Pendiente a caja",
+                  person: seller,
+                  amount: -net,
+                  note: sale.itemName + " (devuelto a pendiente)"
+                });
+              }
+              saveState();
+              render();
+              showToast("Venta marcada como Pendiente de ingresar");
+            }
           });
         });
 
@@ -3946,14 +4023,15 @@
             const sale = state.ventas.find(function (v) { return v.id === id; });
             if (!sale) return;
 
-            if (sale.fundStatus === "En caja común") {
-              state.cajaComun = round2(state.cajaComun - round2(sale.netCollected));
+            if (sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja") {
+              const net = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
+              state.cajaComun = round2(state.cajaComun - net);
               state.movimientosCaja.unshift({
                 id: "mov_" + Date.now(),
                 date: todayISO(),
                 type: "Anulación venta",
                 person: sale.seller,
-                amount: -round2(sale.netCollected),
+                amount: -net,
                 note: sale.itemName
               });
             }
