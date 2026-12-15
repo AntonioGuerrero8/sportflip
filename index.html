@@ -950,13 +950,12 @@
           <div class="form-group">
             <label class="field-label">Categoría</label>
             <select id="itemCategory">
-              <option value="Camisetas fútbol">Camisetas fútbol</option>
-              <option value="Chándales / Conjuntos">Chándales / Conjuntos</option>
-              <option value="Camisetas NBA">Camisetas NBA</option>
-              <option value="Sudaderas / Chaquetas">Sudaderas / Chaquetas</option>
-              <option value="Pantalones">Pantalones</option>
-              <option value="Calzado">Calzado</option>
-              <option value="Accesorios">Accesorios</option>
+              <option value="Chandal">Chandal</option>
+              <option value="Camiseta futbol">Camiseta futbol</option>
+              <option value="Camiseta NBA">Camiseta NBA</option>
+              <option value="Conjunto Training">Conjunto Training</option>
+              <option value="Camiseta Training">Camiseta Training</option>
+              <option value="Calcetines">Calcetines</option>
             </select>
           </div>
           <div class="form-group">
@@ -1255,13 +1254,12 @@
             <div class="form-group">
               <label class="field-label">Categoría</label>
               <select id="purStockCat">
-                <option value="Camisetas fútbol">Camisetas fútbol</option>
-                <option value="Chándales / Conjuntos">Chándales / Conjuntos</option>
-                <option value="Camisetas NBA">Camisetas NBA</option>
-                <option value="Sudaderas / Chaquetas">Sudaderas / Chaquetas</option>
-                <option value="Pantalones">Pantalones</option>
-                <option value="Calzado">Calzado</option>
-                <option value="Accesorios">Accesorios</option>
+                <option value="Chandal">Chandal</option>
+                <option value="Camiseta futbol">Camiseta futbol</option>
+                <option value="Camiseta NBA">Camiseta NBA</option>
+                <option value="Conjunto Training">Conjunto Training</option>
+                <option value="Camiseta Training">Camiseta Training</option>
+                <option value="Calcetines">Calcetines</option>
               </select>
             </div>
             <div class="form-group">
@@ -1380,13 +1378,12 @@
       const ALL_PEOPLE = ["Nene", "Ale", "David", "Brenda"];
       const LOCATIONS = ["Trasmallo", "Nene", "Ale", "David", "Brenda"];
       const CATEGORIES = [
-        "Camisetas fútbol",
-        "Chándales / Conjuntos",
-        "Camisetas NBA",
-        "Sudaderas / Chaquetas",
-        "Pantalones",
-        "Calzado",
-        "Accesorios"
+        "Chandal",
+        "Camiseta futbol",
+        "Camiseta NBA",
+        "Conjunto Training",
+        "Camiseta Training",
+        "Calcetines"
       ];
       const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Única", "10", "12", "14", "16", "18"];
 
@@ -2505,7 +2502,7 @@
         const base = Object.assign({
           id: "row_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
           name: "",
-          category: "Camisetas fútbol",
+          category: "Chandal",
           size: "M",
           weightGrams: 250,
           qty: 1,
@@ -2539,13 +2536,12 @@
 
       function detectCategoryFromName(name) {
         const lower = (name || "").toLowerCase();
-        if (lower.indexOf("nba") !== -1 || lower.indexOf("76ers") !== -1 || lower.indexOf("lebron") !== -1) return "Camisetas NBA";
-        if (lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1 || lower.indexOf("conjunto") !== -1 || lower.indexOf("uniform") !== -1) return "Chándales / Conjuntos";
-        if (lower.indexOf("sudadera") !== -1 || lower.indexOf("chaqueta") !== -1 || lower.indexOf("half") !== -1 || lower.indexOf("cremallera") !== -1) return "Sudaderas / Chaquetas";
-        if (lower.indexOf("pantalón") !== -1 || lower.indexOf("pantalon") !== -1) return "Pantalones";
-        if (lower.indexOf("zapatilla") !== -1 || lower.indexOf("calzado") !== -1 || lower.indexOf("bota") !== -1) return "Calzado";
-        if (lower.indexOf("calcet") !== -1 || lower.indexOf("gorra") !== -1 || lower.indexOf("bolsa") !== -1) return "Accesorios";
-        return "Camisetas fútbol";
+        if (lower.indexOf("nba") !== -1 || lower.indexOf("76ers") !== -1 || lower.indexOf("lebron") !== -1) return "Camiseta NBA";
+        if (lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1) return "Chandal";
+        if (lower.indexOf("conjunto") !== -1 || (lower.indexOf("training") !== -1 && (lower.indexOf("conjunto") !== -1 || lower.indexOf("chandal") !== -1 || lower.indexOf("pantalon") !== -1 || lower.indexOf("pantalón") !== -1))) return "Conjunto Training";
+        if (lower.indexOf("training") !== -1) return "Camiseta Training";
+        if (lower.indexOf("calcet") !== -1 || lower.indexOf("sock") !== -1) return "Calcetines";
+        return "Camiseta futbol";
       }
 
       function computeProratedFromItems(rawItems, totalShippingInput, mode, isCny, cnyRate) {
@@ -2715,7 +2711,7 @@
         const createdIds = [];
         orderItems.forEach(function (it, idx) {
           const count = Math.max(1, Math.round(it.qty || 1));
-          const category = CATEGORIES.indexOf(it.category) !== -1 ? it.category : "Camisetas fútbol";
+          const category = CATEGORIES.indexOf(it.category) !== -1 ? it.category : "Chandal";
           const cleanName = cleanProductDescription(it.name, category);
           const itemSize = normalizeSize(it.size || "Única");
           const baseUnit = Number(it.baseEur != null ? it.baseEur : (it.basePrice || 0)) || 0;
@@ -2755,7 +2751,7 @@
         const mode = ord.prorationMode || "weight";
         const calc = computeProratedFromItems(ord.items, ord.totalShipping || 0, mode, false, 1);
         ord.items = calc.rows.map(function (r) {
-          const cat = CATEGORIES.indexOf(r.category) !== -1 ? r.category : "Camisetas fútbol";
+          const cat = CATEGORIES.indexOf(r.category) !== -1 ? r.category : "Chandal";
           const cleanName = cleanProductDescription(r.name, cat);
           return {
             name: cleanName,
@@ -2823,7 +2819,7 @@
 
         const orderId = "ord_" + Date.now();
         const orderItems = validRows.map(function (r) {
-          const cat = CATEGORIES.indexOf(r.category) !== -1 ? r.category : "Camisetas fútbol";
+          const cat = CATEGORIES.indexOf(r.category) !== -1 ? r.category : "Chandal";
           const cleanName = cleanProductDescription(r.name, cat);
           const itemSize = normalizeSize(r.size);
           return {
@@ -4126,7 +4122,7 @@
 
             const existingInStock = state.prendas.some(function (p) { return p.id === sale.itemId; });
             if (!existingInStock) {
-              const cat = CATEGORIES.indexOf(sale.category) !== -1 ? sale.category : "Camisetas fútbol";
+              const cat = CATEGORIES.indexOf(sale.category) !== -1 ? sale.category : "Chandal";
               state.prendas.unshift({
                 id: sale.itemId || ("item_restored_" + Date.now()),
                 name: sale.itemName,
