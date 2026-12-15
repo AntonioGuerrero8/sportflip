@@ -1108,19 +1108,17 @@
         <button type="button" class="btn btn-sm" id="btnCloseOrderModal">Cerrar</button>
       </div>
 
-      <div class="card-dark" style="margin-bottom:12px; border-color:rgba(59,130,246,0.5); background:rgba(59,130,246,0.08);">
+      <div class="card-dark" style="margin-bottom:12px; border-color:rgba(16,185,129,0.5); background:rgba(16,185,129,0.08);">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
           <div>
-            <div style="font-size:0.88rem; font-weight:800; color:#93c5fd;">Subir capturas de pantalla de Oopbuy (relleno automático)</div>
-            <div style="font-size:0.75rem; color:var(--text-muted);">Selecciona una o varias capturas de tu pedido/paquete en Oopbuy y la app extraerá tracking, envío (€), prendas, tallas, pesos y cantidades.</div>
+            <div style="font-size:0.88rem; font-weight:800; color:#6ee7b7;">Subir pedido desde Excel (.xlsx, .xls) o CSV</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">Sube tu archivo Excel con las prendas, tallas, pesos (g), cantidades y precios base (o descarga una plantilla vacía).</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input type="file" id="oopbuyScreenshotsInput" accept="image/*" multiple style="display:none;" />
-            <button type="button" class="btn btn-blue" id="btnUploadOopbuyScreenshots">Subir capturas de Oopbuy</button>
+            <input type="file" id="orderExcelInput" accept=".xlsx,.xls,.csv,.tsv,text/csv" style="display:none;" />
+            <button type="button" class="btn btn-sm" id="btnDownloadOrderTemplate">Descargar plantilla CSV</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnUploadOrderExcel">Subir Excel / CSV</button>
           </div>
-        </div>
-        <div id="ocrProgressWrap" style="display:none; margin-top:10px; padding-top:8px; border-top:1px solid var(--border); font-size:0.78rem; color:#93c5fd; font-weight:700;">
-          <span id="ocrProgressText">Analizando capturas...</span>
         </div>
       </div>
 
@@ -1162,15 +1160,6 @@
         <div class="form-group" id="impCnyRateWrap" style="display:none;">
           <label class="field-label">Tipo de cambio (1 CNY = ? €)</label>
           <input type="number" id="impCnyRate" step="0.0001" min="0.0001" value="0.1320" />
-        </div>
-      </div>
-
-      <div class="card-dark" style="margin-bottom:10px;">
-        <label class="field-label">Pegar líneas manuales ("Nombre | Talla | Peso_g | Precio_unitario | Cantidad")</label>
-        <textarea id="impRawText" placeholder="Málaga entrenamiento negro/amarillo | 12 | 215 | 6.52 | 1&#10;Chándal Madrid blanco/verde | L | 553 | 10.87 | 1"></textarea>
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-top:8px;">
-          <span style="font-size:0.72rem; color:var(--text-dim);">Conserva la talla y el peso real en gramos de cada línea sin sobrescribirlos.</span>
-          <button type="button" class="btn btn-blue btn-sm" id="btnParseOopbuyText">Analizar texto pegado</button>
         </div>
       </div>
 
@@ -2525,72 +2514,9 @@
         return base;
       }
 
-      function buildScreenshotParcelRows() {
-        const specs = [
-          {
-            name: "Camiseta niño roja/blanca #5",
-            category: "Camisetas fútbol",
-            size: "12",
-            weightGrams: 210,
-            basePrice: 8.5,
-            qty: 1,
-            thumb: { kind: "jersey", primary: "#b91c1c", secondary: "#f8fafc", accent: "#ffffff", num: "5" }
-          },
-          {
-            name: "Sudadera cremallera amarilla/negra",
-            category: "Sudaderas / Chaquetas",
-            size: "L",
-            weightGrams: 480,
-            basePrice: 15.06,
-            qty: 1,
-            thumb: { kind: "halfzip", primary: "#eab308", secondary: "#18181b", accent: "#eab308" }
-          },
-          {
-            name: "Chándal entrenamiento granate/azul",
-            category: "Chándales / Conjuntos",
-            size: "Única",
-            weightGrams: 699,
-            basePrice: 12.27,
-            qty: 1,
-            thumb: { kind: "tracksuit", primary: "#9f1239", secondary: "#1e3a8a", accent: "#38bdf8" }
-          },
-          {
-            name: "Chándal entrenamiento verde",
-            category: "Chándales / Conjuntos",
-            size: "Única",
-            weightGrams: 640,
-            basePrice: 12.27,
-            qty: 1,
-            thumb: { kind: "tracksuit", primary: "#065f46", secondary: "#022c22", accent: "#f472b6" }
-          },
-          {
-            name: "Chándal entrenamiento negro/rosa",
-            category: "Chándales / Conjuntos",
-            size: "Única",
-            weightGrams: 700,
-            basePrice: 12.27,
-            qty: 1,
-            thumb: { kind: "tracksuit", primary: "#18181b", secondary: "#09090b", accent: "#ec4899" }
-          }
-        ];
-
-        return specs.map(function (s, idx) {
-          return {
-            id: "row_oop_" + idx + "_" + Date.now(),
-            name: cleanProductDescription(s.name, s.category),
-            category: s.category,
-            size: normalizeSize(s.size),
-            weightGrams: s.weightGrams,
-            qty: s.qty,
-            basePrice: s.basePrice,
-            photo: generateGarmentThumb(s.thumb)
-          };
-        });
-      }
-
       function openOrderImportModal(isOopbuyMode) {
         document.getElementById("orderModalHeading").textContent =
-          isOopbuyMode ? "Importar Oopbuy / Lote" : "Nuevo pedido";
+          isOopbuyMode ? "Importar pedido desde Excel" : "Nuevo pedido";
         document.getElementById("impOrderRef").value = "";
         document.getElementById("impTotalShipping").value = "0.00";
         document.getElementById("impProrationMode").value = "weight";
@@ -2598,8 +2524,7 @@
         document.getElementById("impCnyToggle").checked = false;
         document.getElementById("impCnyRate").value = "0.1320";
         document.getElementById("impCnyRateWrap").style.display = "none";
-        document.getElementById("impRawText").value = "";
-        document.getElementById("impDeductCashCheck").checked = false;
+                document.getElementById("impDeductCashCheck").checked = false;
 
         importRows = [createDefaultImpRow()];
         renderImportTable();
@@ -2619,161 +2544,6 @@
         if (lower.indexOf("zapatilla") !== -1 || lower.indexOf("calzado") !== -1 || lower.indexOf("bota") !== -1) return "Calzado";
         if (lower.indexOf("calcet") !== -1 || lower.indexOf("gorra") !== -1 || lower.indexOf("bolsa") !== -1) return "Accesorios";
         return "Camisetas fútbol";
-      }
-
-      function parseOopbuyRawText(raw) {
-        const refInput = document.getElementById("impOrderRef");
-        if (refInput && !refInput.value.trim()) {
-          const codeMatch = raw.match(/(?:seguimiento|tracking|waybill|paquete|parcel|order|ref|pedido)[:\s#-]*([A-Z0-9]{8,28})/i)
-            || raw.match(/\b(00\d{14,24}|Y\d{12,24}|OP\d{8,20})\b/i);
-          if (codeMatch) {
-            refInput.value = "Oopbuy " + codeMatch[1];
-          }
-        }
-
-        const shipInput = document.getElementById("impTotalShipping");
-        const parcelSummaryMatch = raw.match(/\b(\d{1,3})\s+(\d{3,5})\s+\d{1,3}\s*[*x×]\s*\d{1,3}\s*[*x×]\s*\d{1,3}[\s\S]{0,60}?(?:€|EUR)\s*(\d+(?:[.,]\d+)?)/i);
-        if (parcelSummaryMatch && shipInput && (!parseFloat(shipInput.value) || parseFloat(shipInput.value) === 0)) {
-          shipInput.value = (parseFloat(parcelSummaryMatch[3].replace(",", ".")) || 0).toFixed(2);
-        }
-
-        const rawLines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-        const lines = [];
-        rawLines.forEach(function (l) {
-          if (/^(servicios adicionales|remove the shoebox|remove original packaging|shoebox folded|añadir al carrito|ingrese el nombre|detalles de env[ií]o|n[uú]mero de paquete|n[uú]mero de seguimiento|clothes|international brand|clothing)$/i.test(l)) {
-            return;
-          }
-          const isMetaOnly = /^(color|colour|talla|size|peso|weight|precio|price|cant|qty|cantidad|estado|status|warehouse|almac[eé]n)[:\s]/i.test(l)
-            || /^(?:¥|CNY|€|EUR|\$)\s*\d+(?:[.,]\d+)?$/i.test(l)
-            || /^\d+(?:[.,]\d+)?\s*(?:g|gr|gramos|kg)$/i.test(l)
-            || /^x\s*\d+$/i.test(l);
-          if (isMetaOnly && lines.length > 0 && lines[lines.length - 1].indexOf("|") === -1) {
-            lines[lines.length - 1] = lines[lines.length - 1] + " · " + l;
-          } else {
-            lines.push(l);
-          }
-        });
-
-        const parsed = [];
-
-        lines.forEach(function (line) {
-          if (line.indexOf("|") !== -1) {
-            const parts = line.split("|").map(function (p) { return p.trim(); });
-            const cat = detectCategoryFromName(parts[0] || "");
-            const name = cleanProductDescription(parts[0] || "Prenda importada", cat);
-            const size = normalizeSize(parts[1] || "Única");
-
-            let weightGrams = 0;
-            if (parts[2]) {
-              const wStr = parts[2].replace(",", ".");
-              const wNum = parseFloat(wStr.replace(/[^\d.]/g, ""));
-              if (Number.isFinite(wNum)) {
-                weightGrams = /kg/i.test(parts[2]) ? Math.round(wNum * 1000) : wNum;
-              }
-            }
-
-            let basePrice = 0;
-            if (parts[3]) {
-              const pNum = parseFloat(parts[3].replace(",", ".").replace(/[^\d.]/g, ""));
-              if (Number.isFinite(pNum)) basePrice = pNum;
-            }
-
-            let qty = 1;
-            if (parts[4]) {
-              const qNum = parseInt(parts[4].replace(/[^\d]/g, ""), 10);
-              if (Number.isFinite(qNum) && qNum >= 1) qty = qNum;
-            }
-
-            parsed.push(createDefaultImpRow({
-              name: name,
-              category: cat,
-              size: size,
-              weightGrams: weightGrams,
-              qty: qty,
-              basePrice: basePrice,
-              photo: generateThumbForProduct(name, cat)
-            }));
-            return;
-          }
-
-          const oopParcelRow = line.match(/^(.+?)\s+\d{10,22}\s+(\d{1,3})\s+(\d{3,5})\s+\d{1,3}\s*[*x×]\s*\d{1,3}\s*[*x×]\s*\d{1,3}(.*)$/i);
-          if (oopParcelRow) {
-            const rawTitle = oopParcelRow[1].replace(/\.{2,}$/, "").trim();
-            const qtyVal = Math.max(1, parseInt(oopParcelRow[2], 10) || 1);
-            const totalW = parseFloat(oopParcelRow[3]) || 0;
-            const unitW = qtyVal > 0 ? Math.round((totalW / qtyVal) * 100) / 100 : totalW;
-            const tail = oopParcelRow[4] || "";
-            const colorM = tail.match(/(?:color|colour)[:\s]*([^·|]+?)(?=\s*(?:size|talla|$))/i);
-            const sizeM = tail.match(/(?:size|talla)[:\s]*([A-Za-z0-9Úú]+)\b/i);
-            const colorPart = colorM ? colorM[1].replace(/^\d+\s*/, "").trim() : "";
-            const fullDesc = colorPart ? (colorPart + " (" + rawTitle + ")") : rawTitle;
-            const cat = detectCategoryFromName(fullDesc);
-            const cleanName = cleanProductDescription(fullDesc, cat);
-            const sz = sizeM ? normalizeSize(sizeM[1]) : "Única";
-
-            parsed.push(createDefaultImpRow({
-              name: cleanName,
-              category: cat,
-              size: sz,
-              weightGrams: unitW,
-              qty: qtyVal,
-              basePrice: 0,
-              photo: generateThumbForProduct(cleanName, cat)
-            }));
-            return;
-          }
-
-          let weightGrams = 0;
-                    const weightMatch = line.match(/(\d+(?:[.,]\d+)?)\s*(g|gr|gramos|kg)\b/i);
-          if (weightMatch) {
-            const val = parseFloat(weightMatch[1].replace(",", "."));
-            weightGrams = weightMatch[2].toLowerCase() === "kg" ? Math.round(val * 1000) : val;
-          }
-
-          let qty = 1;
-          const qtyMatch = line.match(/(?:x\s*(\d+)|(\d+)\s*(?:uds?|pcs|unidades)|qty[:\s]*(\d+))/i);
-          if (qtyMatch) {
-            qty = Math.max(1, parseInt(qtyMatch[1] || qtyMatch[2] || qtyMatch[3], 10) || 1);
-          }
-
-                    const sizeMatch = line.match(/(?:size|talla)[:\s]*([A-Za-z0-9Úú]+)\b/i) || line.match(/\b(XXL|XL|XS|S|M|L|10|12|14|16|18|Única|UNICA)\b/i);
-          const size = sizeMatch ? normalizeSize(sizeMatch[1]) : "Única";
-
-          let price = 0;
-          const currencyMatch = line.match(/(?:[¥€$]|CNY|EUR|RMB)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:[¥€$]|CNY|EUR|RMB)/i);
-          if (currencyMatch) {
-            price = parseFloat((currencyMatch[1] || currencyMatch[2]).replace(",", ".")) || 0;
-          } else {
-            const nums = line.match(/\d+[.,]\d{1,4}/g);
-            if (nums && nums.length > 0) {
-              price = parseFloat(nums[nums.length - 1].replace(",", ".")) || 0;
-            }
-          }
-
-          let stripped = line
-            .replace(/(?:[¥€$]|CNY|EUR|RMB)\s*\d+(?:[.,]\d+)?/gi, "")
-            .replace(/\d+(?:[.,]\d+)?\s*(?:[¥€$]|CNY|EUR|RMB)/gi, "")
-            .replace(/\d+(?:[.,]\d+)?\s*(?:g|gr|gramos|kg)/gi, "")
-            .replace(/(?:x\s*\d+|\d+\s*(?:uds?|pcs|unidades)|qty[:\s]*\d+)/gi, "")
-            .replace(/\s{2,}/g, " ")
-            .replace(/^[-–•*|\s]+|[-–•*|\s]+$/g, "")
-            .trim();
-
-          const cat = detectCategoryFromName(stripped || "Prenda importada");
-          const cleanName = cleanProductDescription(stripped || "Prenda importada", cat);
-
-          parsed.push(createDefaultImpRow({
-            name: cleanName,
-            category: cat,
-            size: size,
-            weightGrams: weightGrams,
-            qty: qty,
-            basePrice: price,
-            photo: generateThumbForProduct(cleanName, cat)
-          }));
-        });
-
-        return parsed;
       }
 
       function computeProratedFromItems(rawItems, totalShippingInput, mode, isCny, cnyRate) {
@@ -3118,93 +2888,188 @@
         renderImportTable();
       });
 
-      function loadTesseractScript(cb) {
-        if (window.Tesseract) {
-          cb(null, window.Tesseract);
+      function loadXlsxScript(cb) {
+        if (window.XLSX) {
+          cb(null, window.XLSX);
           return;
         }
         const s = document.createElement("script");
-        s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-        s.onload = function () { cb(null, window.Tesseract); };
-        s.onerror = function () { cb(new Error("No se pudo cargar el lector OCR")); };
+        s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+        s.onload = function () { cb(null, window.XLSX); };
+        s.onerror = function () { cb(new Error("No se pudo cargar la librería Excel")); };
         document.head.appendChild(s);
       }
 
-      function processOopbuyScreenshots(fileList) {
-        const files = Array.from(fileList || []);
-        if (files.length === 0) return;
+      function mapSpreadsheetRowsToImportRows(rowsMatrix) {
+        if (!Array.isArray(rowsMatrix) || rowsMatrix.length === 0) return [];
 
-        const progWrap = document.getElementById("ocrProgressWrap");
-        const progText = document.getElementById("ocrProgressText");
-        progWrap.style.display = "block";
-        progText.textContent = "Cargando lector de capturas...";
+        const nonEmpty = rowsMatrix.filter(function (r) {
+          return Array.isArray(r) && r.some(function (c) { return String(c == null ? "" : c).trim() !== ""; });
+        });
+        if (nonEmpty.length === 0) return [];
 
-        loadTesseractScript(function (err, Tesseract) {
-          if (err || !Tesseract) {
-            progText.textContent = "Sin conexión al motor OCR: añade las filas o pega el texto copiado.";
-            showToast("No se pudo iniciar el lector OCR sin internet", true);
-            return;
-          }
+        const firstRow = nonEmpty[0].map(function (c) { return String(c == null ? "" : c).trim().toLowerCase(); });
+        const hasHeader = firstRow.some(function (h) {
+          return /^(nombre|prenda|articulo|artículo|producto|item|descripcion|descripción|talla|size|peso|weight|precio|price|coste|cant|cantidad|qty|categoria|categoría)/.test(h);
+        });
 
-          let combinedText = "";
-          let idx = 0;
+        let colMap = { name: 0, size: 1, weight: 2, price: 3, qty: 4, category: -1 };
+        let startIdx = 0;
 
-          function nextFile() {
-            if (idx >= files.length) {
-              progWrap.style.display = "none";
-              document.getElementById("impRawText").value = combinedText.trim();
-              const parsed = parseOopbuyRawText(combinedText);
-              if (parsed.length > 0) {
-                importRows = parsed;
-                renderImportTable();
-                showToast("Detectadas " + parsed.length + " líneas desde las capturas");
-              } else {
-                showToast("Texto extraído: revisa el cuadro o ajusta las filas abajo", true);
-              }
-              return;
+        if (hasHeader) {
+          startIdx = 1;
+          colMap = { name: -1, size: -1, weight: -1, price: -1, qty: -1, category: -1 };
+          firstRow.forEach(function (h, i) {
+            if (colMap.name === -1 && /(nombre|prenda|articulo|artículo|producto|item|descripcion|descripción|title)/.test(h)) colMap.name = i;
+            else if (colMap.size === -1 && /(talla|size)/.test(h)) colMap.size = i;
+            else if (colMap.weight === -1 && /(peso|weight|gramos|g)/.test(h)) colMap.weight = i;
+            else if (colMap.qty === -1 && /(cant|cantidad|qty|uds|unidades)/.test(h)) colMap.qty = i;
+            else if (colMap.price === -1 && /(precio|price|coste|importe|base|eur|cny|yuan)/.test(h)) colMap.price = i;
+            else if (colMap.category === -1 && /(categoria|categoría|cat|tipo)/.test(h)) colMap.category = i;
+          });
+          if (colMap.name === -1) colMap.name = 0;
+        }
+
+        const result = [];
+        for (let i = startIdx; i < nonEmpty.length; i++) {
+          const row = nonEmpty[i];
+          const rawName = colMap.name >= 0 ? String(row[colMap.name] == null ? "" : row[colMap.name]).trim() : "";
+          if (!rawName) continue;
+
+          const rawCat = colMap.category >= 0 ? String(row[colMap.category] == null ? "" : row[colMap.category]).trim() : "";
+          const cat = CATEGORIES.indexOf(rawCat) !== -1 ? rawCat : detectCategoryFromName(rawName + " " + rawCat);
+          const cleanName = cleanProductDescription(rawName, cat);
+
+          const rawSize = colMap.size >= 0 ? String(row[colMap.size] == null ? "" : row[colMap.size]).trim() : "Única";
+          const size = normalizeSize(rawSize || "Única");
+
+          let weightGrams = 0;
+          if (colMap.weight >= 0 && row[colMap.weight] != null && String(row[colMap.weight]).trim() !== "") {
+            const wStr = String(row[colMap.weight]).replace(",", ".");
+            const wNum = parseFloat(wStr.replace(/[^\d.]/g, ""));
+            if (Number.isFinite(wNum)) {
+              weightGrams = /kg/i.test(wStr) ? Math.round(wNum * 1000) : wNum;
             }
-
-            const f = files[idx];
-            progText.textContent = "Leyendo captura " + (idx + 1) + " de " + files.length + "...";
-            Tesseract.recognize(f, "eng+spa")
-              .then(function (res) {
-                combinedText += "\n" + (res && res.data && res.data.text ? res.data.text : "");
-                idx++;
-                nextFile();
-              })
-              .catch(function () {
-                idx++;
-                nextFile();
-              });
           }
 
-          nextFile();
+          let basePrice = 0;
+          if (colMap.price >= 0 && row[colMap.price] != null && String(row[colMap.price]).trim() !== "") {
+            const pNum = parseFloat(String(row[colMap.price]).replace(",", ".").replace(/[^\d.]/g, ""));
+            if (Number.isFinite(pNum)) basePrice = pNum;
+          }
+
+          let qty = 1;
+          if (colMap.qty >= 0 && row[colMap.qty] != null && String(row[colMap.qty]).trim() !== "") {
+            const qNum = parseInt(String(row[colMap.qty]).replace(/[^\d]/g, ""), 10);
+            if (Number.isFinite(qNum) && qNum >= 1) qty = qNum;
+          }
+
+          result.push(createDefaultImpRow({
+            name: cleanName,
+            category: cat,
+            size: size,
+            weightGrams: weightGrams,
+            qty: qty,
+            basePrice: basePrice,
+            photo: generateThumbForProduct(cleanName, cat)
+          }));
+        }
+        return result;
+      }
+
+      function parseDelimitedTextToMatrix(text) {
+        const lines = String(text || "").split(/\r?\n/).filter(function (l) { return l.trim() !== ""; });
+        if (lines.length === 0) return [];
+        const delim = lines[0].indexOf(";") !== -1 ? ";" : (lines[0].indexOf("\t") !== -1 ? "\t" : ",");
+        return lines.map(function (line) {
+          return line.split(delim).map(function (cell) {
+            return cell.trim().replace(/^["']|["']$/g, "");
+          });
         });
       }
 
-      document.getElementById("btnUploadOopbuyScreenshots").addEventListener("click", function () {
-        document.getElementById("oopbuyScreenshotsInput").click();
+      function handleOrderSpreadsheetFile(file) {
+        if (!file) return;
+        const lowerName = (file.name || "").toLowerCase();
+
+        const refInput = document.getElementById("impOrderRef");
+        if (refInput && !refInput.value.trim()) {
+          const cleanFileRef = (file.name || "").replace(/\.(xlsx|xls|csv|tsv)$/i, "").trim();
+          if (cleanFileRef) refInput.value = cleanFileRef;
+        }
+
+        if (lowerName.endsWith(".csv") || lowerName.endsWith(".tsv") || file.type === "text/csv") {
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            const matrix = parseDelimitedTextToMatrix(ev.target.result);
+            const mapped = mapSpreadsheetRowsToImportRows(matrix);
+            if (mapped.length > 0) {
+              importRows = mapped;
+              renderImportTable();
+              showToast("Importadas " + mapped.length + " filas desde CSV");
+            } else {
+              showToast("No se encontraron filas válidas en el CSV", true);
+            }
+          };
+          reader.readAsText(file);
+          return;
+        }
+
+        loadXlsxScript(function (err, XLSX) {
+          if (err || !XLSX) {
+            showToast("Sin conexión para leer .xlsx: guarda tu hoja como CSV o pega las líneas", true);
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            try {
+              const data = new Uint8Array(ev.target.result);
+              const wb = XLSX.read(data, { type: "array" });
+              const firstSheetName = wb.SheetNames[0];
+              const ws = wb.Sheets[firstSheetName];
+              const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+              const mapped = mapSpreadsheetRowsToImportRows(matrix);
+              if (mapped.length > 0) {
+                importRows = mapped;
+                renderImportTable();
+                showToast("Importadas " + mapped.length + " filas desde Excel");
+              } else {
+                showToast("No se encontraron filas válidas en el Excel", true);
+              }
+            } catch (ex) {
+              showToast("Error al leer el archivo Excel", true);
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
+      document.getElementById("btnUploadOrderExcel").addEventListener("click", function () {
+        document.getElementById("orderExcelInput").click();
       });
 
-      document.getElementById("oopbuyScreenshotsInput").addEventListener("change", function (e) {
-        if (e.target.files && e.target.files.length > 0) {
-          processOopbuyScreenshots(e.target.files);
+      document.getElementById("orderExcelInput").addEventListener("change", function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+          handleOrderSpreadsheetFile(file);
           e.target.value = "";
         }
       });
 
-      document.getElementById("btnParseOopbuyText").addEventListener("click", function () {
-        const raw = document.getElementById("impRawText").value;
-        if (!raw.trim()) {
-          showToast("Pega primero las líneas en el cuadro de texto", true);
-          return;
-        }
-        const parsed = parseOopbuyRawText(raw);
-        if (parsed.length > 0) {
-          importRows = parsed;
-          renderImportTable();
-          showToast("Analizadas " + parsed.length + " líneas respetando talla y peso real");
-        }
+      document.getElementById("btnDownloadOrderTemplate").addEventListener("click", function () {
+        const csvContent = "Prenda;Talla;Peso (g);Cantidad;Precio base\n" +
+          "Chándal Madrid blanco/verde;L;553;1;10.87\n" +
+          "Camiseta entrenamiento;M;215;2;6.52";
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "plantilla-pedido-sportflit.csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Plantilla CSV descargada");
       });
 
       document.getElementById("btnAddImpRow").addEventListener("click", function () {
@@ -3232,7 +3097,7 @@
         html += '<div class="section-header">';
         html += '  <h2 class="section-title">Pedidos</h2>';
         html += '  <div class="toolbar-actions">';
-        html += '    <button type="button" class="btn btn-blue" id="btnOpenOopbuyModal">Importar pedido Oopbuy</button>';
+        html += '    <button type="button" class="btn btn-primary" id="btnOpenOopbuyModal">Importar pedido Excel</button>';
         html += '    <button type="button" class="btn" id="btnNewManualOrder">+ Nuevo pedido</button>';
         html += '  </div>';
         html += '</div>';
@@ -3245,7 +3110,7 @@
 
         if (state.pedidos.length === 0) {
           html += '<div class="card empty-state">';
-          html += 'No hay pedidos registrados. Pulsa <strong>Importar Oopbuy / Lote</strong> para cargar un lote o calcular el coste real prorrateando el envío.';
+          html += 'No hay pedidos registrados. Pulsa <strong>Importar pedido Excel</strong> para subir tu archivo y calcular el coste real prorrateando el envío.';
           html += '</div>';
         } else {
           state.pedidos.forEach(function (ord) {
