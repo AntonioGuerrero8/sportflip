@@ -1428,6 +1428,8 @@
         pageSize: 25
       };
 
+      let selectedOrderId = "none";
+
       let importRows = [];
 
       /* ======================================================================
@@ -2868,6 +2870,7 @@
           items: orderItems
         });
 
+        selectedOrderId = orderId;
         saveState();
         closeOrderImportModal();
         render();
@@ -3093,6 +3096,11 @@
         const receivedCount = state.pedidos.filter(function (o) { return o.status === "Recibido"; }).length;
         const totalOrdersSpend = round2(state.pedidos.reduce(function (acc, o) { return acc + (Number(o.totalCost) || 0); }, 0));
 
+        if (selectedOrderId !== "none" && selectedOrderId !== "all") {
+          const exists = state.pedidos.some(function (o) { return o.id === selectedOrderId; });
+          if (!exists) selectedOrderId = "none";
+        }
+
         let html = "";
         html += '<div class="section-header">';
         html += '  <h2 class="section-title">Pedidos</h2>';
@@ -3113,11 +3121,32 @@
           html += 'No hay pedidos registrados. Pulsa <strong>Importar pedido Excel</strong> para subir tu archivo y calcular el coste real prorrateando el envío.';
           html += '</div>';
         } else {
+          html += '<div class="card">';
+          html += '  <label class="field-label" style="color:#93c5fd;">Pedidos realizados (' + state.pedidos.length + ') — selecciona cuál quieres ver</label>';
+          html += '  <select id="selectSavedOrder">';
+          html += '    <option value="none"' + (selectedOrderId === "none" ? " selected" : "") + '>-- Desplegar pedidos realizados (' + state.pedidos.length + ') --</option>';
           state.pedidos.forEach(function (ord) {
+            const unitsCount = Array.isArray(ord.items)
+              ? ord.items.reduce(function (acc, it) { return acc + (Number(it.qty) || 1); }, 0)
+              : 0;
+            const label = (ord.reference || "Pedido") + " · " + (ord.status || "En camino") + " · " + unitsCount + " uds · " + formatEur(ord.totalCost) + " (" + (ord.date || "") + ")";
+            html += '  <option value="' + escapeHtml(ord.id) + '"' + (selectedOrderId === ord.id ? " selected" : "") + '>' + escapeHtml(label) + '</option>';
+          });
+          html += '    <option value="all"' + (selectedOrderId === "all" ? " selected" : "") + '>Mostrar todos los pedidos (' + state.pedidos.length + ')</option>';
+          html += '  </select>';
+          html += '</div>';
+
+          const ordersToShow = selectedOrderId === "none"
+            ? []
+            : (selectedOrderId === "all"
+                ? state.pedidos
+                : state.pedidos.filter(function (o) { return o.id === selectedOrderId; }));
+
+          ordersToShow.forEach(function (ord) {
             const isReceived = ord.status === "Recibido";
             html += '<div class="card">';
             html += '  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">';
-            html += '    <div>';
+            html += '    <div style="flex:1; min-width:220px;">';
             html += '      <div class="badges-row">';
             html += '        <span class="badge ' + (isReceived ? "badge-emerald" : "badge-amber") + '">' + escapeHtml(ord.status) + '</span>';
             html += '        <span class="badge badge-purple">Destino: ' + escapeHtml(ord.location) + '</span>';
@@ -3126,7 +3155,15 @@
               html += '      <span class="badge badge-emerald">✓ Pagado desde Caja</span>';
             }
             html += '      </div>';
-            html += '      <div style="font-weight:800; font-size:1rem; color:#fff;">' + escapeHtml(ord.reference) + '</div>';
+            html += '      <div class="ord-title-view" data-edit-ord-title="' + escapeHtml(ord.id) + '" title="Pincha para cambiar el nombre del pedido" style="font-weight:800; font-size:1rem; color:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:2px 4px; border-radius:6px;">';
+            html += '        <span>' + escapeHtml(ord.reference) + '</span>';
+            html += '        <span style="font-size:0.72rem; font-weight:600; color:#93c5fd;">✎</span>';
+            html += '      </div>';
+            html += '      <div class="ord-title-edit" id="ordTitleEdit_' + escapeHtml(ord.id) + '" style="display:none; gap:6px; align-items:center; margin-top:4px;">';
+            html += '        <input type="text" id="ordTitleInput_' + escapeHtml(ord.id) + '" value="' + escapeHtml(ord.reference) + '" style="max-width:340px;" />';
+            html += '        <button type="button" class="btn btn-primary btn-sm" data-save-ord-title="' + escapeHtml(ord.id) + '">Guardar</button>';
+            html += '        <button type="button" class="btn btn-sm" data-cancel-ord-title="' + escapeHtml(ord.id) + '">Cancelar</button>';
+            html += '      </div>';
             html += '    </div>';
             html += '    <div style="text-align:right;" class="tabular">';
             html += '      <div style="font-size:1.12rem; font-weight:800; color:#fff;">' + formatEur(ord.totalCost) + '</div>';
@@ -3158,7 +3195,6 @@
             if (!isReceived) {
               html += '<button type="button" class="btn btn-primary btn-sm" data-ord-receive="' + ord.id + '">Pasar pedido recibido a Stock</button>';
             }
-            html += '    <button type="button" class="btn btn-blue btn-sm" data-ord-apply-ship="' + ord.id + '">Aplicar envío a Stock</button>';
             if (!ord.deductedFromCash) {
               html += '  <button type="button" class="btn btn-amber btn-sm" data-ord-deduct="' + ord.id + '">Descontar de Caja común</button>';
             }
@@ -3178,6 +3214,64 @@
           openOrderImportModal(true);
         });
 
+        const orderSel = document.getElementById("selectSavedOrder");
+        if (orderSel) {
+          orderSel.addEventListener("change", function (e) {
+            selectedOrderId = e.target.value;
+            render();
+          });
+        }
+
+        container.querySelectorAll("[data-edit-ord-title]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            const ordId = el.getAttribute("data-edit-ord-title");
+            const editBox = document.getElementById("ordTitleEdit_" + ordId);
+            const inp = document.getElementById("ordTitleInput_" + ordId);
+            if (!editBox || !inp) return;
+            el.style.display = "none";
+            editBox.style.display = "flex";
+            inp.focus();
+            inp.select();
+          });
+        });
+
+        container.querySelectorAll("[data-save-ord-title]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const ordId = btn.getAttribute("data-save-ord-title");
+            const ord = state.pedidos.find(function (o) { return o.id === ordId; });
+            const inp = document.getElementById("ordTitleInput_" + ordId);
+            if (!ord || !inp) return;
+            const newName = inp.value.trim();
+            if (!newName) {
+              showToast("El nombre del pedido no puede estar vacío", true);
+              return;
+            }
+            ord.reference = newName;
+            saveState();
+            render();
+            showToast("Nombre del pedido actualizado");
+          });
+        });
+
+        container.querySelectorAll("[data-cancel-ord-title]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            render();
+          });
+        });
+
+        container.querySelectorAll("[id^='ordTitleInput_']").forEach(function (inp) {
+          inp.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              const ordId = inp.id.replace("ordTitleInput_", "");
+              const saveBtn = container.querySelector("[data-save-ord-title='" + ordId + "']");
+              if (saveBtn) saveBtn.click();
+            } else if (ev.key === "Escape") {
+              render();
+            }
+          });
+        });
+
         container.querySelectorAll("[data-ord-receive]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             const ordId = btn.getAttribute("data-ord-receive");
@@ -3191,18 +3285,6 @@
             saveState();
             render();
             showToast("Pedido marcado como Recibido y pasado a Stock");
-          });
-        });
-
-        container.querySelectorAll("[data-ord-apply-ship]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            const ordId = btn.getAttribute("data-ord-apply-ship");
-            const ord = state.pedidos.find(function (o) { return o.id === ordId; });
-            if (!ord) return;
-            const updatedCount = applyShippingProrationToStock(ord);
-            saveState();
-            render();
-            showToast("Envío prorrateado aplicado (" + updatedCount + " prendas actualizadas en Stock)");
           });
         });
 
@@ -3234,6 +3316,7 @@
           btn.addEventListener("click", function () {
             const ordId = btn.getAttribute("data-ord-del");
             state.pedidos = state.pedidos.filter(function (o) { return o.id !== ordId; });
+            if (selectedOrderId === ordId) selectedOrderId = "none";
             saveState();
             render();
             showToast("Pedido eliminado");
