@@ -3490,18 +3490,9 @@
           }
         });
 
-        const lp = state.liquidacionesParciales || {};
-        const lpSocios = lp.socios || {};
-        const settledByPerson = {
-          Nene: round2(Number(lpSocios.Nene) || 0),
-          Ale: round2(Number(lpSocios.Ale) || 0),
-          David: round2(Number(lpSocios.David) || 0),
-          Brenda: round2((Number(lp.brenda) || 0) + (Number(lpSocios.Brenda) || 0))
-        };
-
         const pendingByPerson = {};
         ALL_PEOPLE.forEach(function (p) {
-          pendingByPerson[p] = round2(Math.max(0, (rawByPerson[p] || 0) - (settledByPerson[p] || 0)));
+          pendingByPerson[p] = round2(Math.max(0, rawByPerson[p] || 0));
         });
 
         return pendingByPerson;
@@ -3818,7 +3809,8 @@
         html += '      <option value="Ingreso en caja">Ingreso (+)</option>';
         html += '      <option value="Gasto de caja">Gasto (-)</option>';
         html += '    </select>';
-        html += '    <select id="cashMovPerson">';
+        html += '    <select id="cashMovPerson" title="Socio (opcional)">';
+        html += '      <option value="">General (sin socio)</option>';
         ALL_PEOPLE.forEach(function (p) {
           html += '<option value="' + p + '">' + p + '</option>';
         });
@@ -3839,7 +3831,7 @@
             html += '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.78rem;">';
             html += '    <div style="min-width:0; flex:1;">';
             html += '      <span style="color:var(--text-dim);">' + escapeHtml(m.date) + '</span> · ';
-            html += '      <strong>' + escapeHtml(m.type) + '</strong> (' + escapeHtml(m.person) + ')';
+            html += '      <strong>' + escapeHtml(m.type) + '</strong>' + (m.person ? ' (' + escapeHtml(m.person) + ')' : '');
             if (m.note) {
               html += ' — <span style="color:var(--text-muted);">' + escapeHtml(m.note) + '</span>';
             }
@@ -4156,7 +4148,7 @@
         document.getElementById("manualCashForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const type = document.getElementById("cashMovType").value;
-          const person = document.getElementById("cashMovPerson").value;
+          const person = document.getElementById("cashMovPerson").value || "";
           const rawAmount = round2(parseFloat(document.getElementById("cashMovAmount").value) || 0);
           const note = document.getElementById("cashMovNote").value.trim();
           if (rawAmount <= 0) return;
