@@ -3463,12 +3463,21 @@
       /* ======================================================================
          CÁLCULO DE SALDOS PENDIENTES E INGRESOS PARCIALES A CAJA COMÚN
          ====================================================================== */
+      function normalizeSellerName(rawSeller) {
+        const clean = String(rawSeller == null ? "" : rawSeller).trim().toLowerCase();
+        const found = ALL_PEOPLE.find(function (p) { return p.toLowerCase() === clean; });
+        return found || "Nene";
+      }
+
       function computePendingBalances() {
         const rawByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
 
         state.ventas.forEach(function (v) {
-          const net = round2(v.netCollected != null ? v.netCollected : v.salePrice);
-          const seller = ALL_PEOPLE.indexOf(v.seller) !== -1 ? v.seller : "Nene";
+          const rawNet = v.netCollected != null && v.netCollected !== ""
+            ? v.netCollected
+            : (v.salePrice != null ? v.salePrice : 0);
+          const net = round2(Number(rawNet) || 0);
+          const seller = normalizeSellerName(v.seller);
           const alreadyInCash =
             v.fundStatus === "En caja común" ||
             v.fundStatus === "Pasado a caja";
