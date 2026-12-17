@@ -1473,7 +1473,8 @@
           base.liquidacionesParciales.socios = {
             Nene: round2(Number(s.Nene) || 0),
             Ale: round2(Number(s.Ale) || 0),
-            David: round2(Number(s.David) || 0)
+            David: round2(Number(s.David) || 0),
+            Brenda: round2(Number(s.Brenda) || 0)
           };
         }
         return base;
@@ -2128,12 +2129,7 @@
         const netCollected = round2(Math.max(0, finalPrice - shippingCost));
         const netProfit = round2(finalPrice - round2(item.cost || 0) - shippingCost);
 
-        let fundStatus = "Pendiente ingresar a Caja";
-        if (method === "Directo a Caja común") {
-          fundStatus = "En caja común";
-        } else if (seller === "Brenda" || method === "Vinted") {
-          fundStatus = "Pendiente en Vinted (Brenda)";
-        }
+        let fundStatus = seller === "Brenda" ? "Pendiente en Vinted (Brenda)" : "Pendiente ingresar a Caja";
 
         const wasVinted = Boolean(item.publishedVinted);
         const isVintedMethod = method === "Vinted";
@@ -2165,17 +2161,7 @@
           fundStatus: fundStatus
         });
 
-        if (fundStatus === "En caja común") {
-          state.cajaComun = round2(state.cajaComun + netCollected);
-          state.movimientosCaja.unshift({
-            id: "mov_" + Date.now(),
-            date: todayISO(),
-            type: "Ingreso venta",
-            person: seller,
-            amount: netCollected,
-            note: item.name + " (" + method + ")"
-          });
-        }
+
 
         saveState();
         closeSaleModal();
@@ -3478,47 +3464,35 @@
       /* ======================================================================
          CÁLCULO DE SALDOS PENDIENTES E INGRESOS PARCIALES A CAJA COMÚN
          ====================================================================== */
+      function normalizeSellerName(rawSeller) {
+        const clean = String(rawSeller == null ? "" : rawSeller).trim().toLowerCase();
+        const found = ALL_PEOPLE.find(function (p) { return p.toLowerCase() === clean; });
+        return found || "Nene";
+      }
+
       function computePendingBalances() {
         const rawByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
 
-        state.ventas.forEach(function (v) {
-          const net = round2(v.netCollected != null ? v.netCollected : v.salePrice);
-          const seller = ALL_PEOPLE.indexOf(v.seller) !== -1 ? v.seller : "Nene";
+        (Array.isArray(state.ventas) ? state.ventas : []).forEach(function (v) {
+          if (!v || typeof v !== "object") return;
+          const netCol = round2(Number(v.netCollected));
+          const saleP = round2(Number(v.salePrice));
+          const shipC = round2(Number(v.shippingCost) || 0);
+          const net = netCol > 0 ? netCol : (saleP > 0 ? round2(Math.max(0, saleP - shipC)) : 0);
+          const seller = normalizeSellerName(v.seller);
+          const fStatus = String(v.fundStatus || "").trim().toLowerCase();
           const alreadyInCash =
-            v.fundStatus === "En caja común" ||
-            v.fundStatus === "Pasado a caja";
+            fStatus === "en caja común" ||
+            fStatus === "en caja comun" ||
+            fStatus === "pasado a caja";
           if (!alreadyInCash && net > 0) {
-            rawByPerson[seller] = round2(rawByPerson[seller] + net);
+            rawByPerson[seller] = round2((rawByPerson[seller] || 0) + net);
           }
         });
 
-        const settledByPerson = {
-          Nene: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.Nene || 0
-          ),
-          Ale: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.Ale || 0
-          ),
-          David: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.David || 0
-          ),
-          Brenda: round2(
-            (state.liquidacionesParciales && state.liquidacionesParciales.brenda || 0) +
-            (state.liquidacionesParciales &&
-             state.liquidacionesParciales.socios &&
-             state.liquidacionesParciales.socios.Brenda || 0)
-          )
-        };
-
         const pendingByPerson = {};
         ALL_PEOPLE.forEach(function (p) {
-          pendingByPerson[p] = round2(Math.max(0, (rawByPerson[p] || 0) - (settledByPerson[p] || 0)));
+          pendingByPerson[p] = round2(Math.max(0, rawByPerson[p] || 0));
         });
 
         return pendingByPerson;
@@ -3790,7 +3764,7 @@
           html += '      <tr>';
           html += '        <th>Fecha / Prenda</th>';
           html += '        <th style="min-width:110px;">Quien vendió</th>';
-          html += '        <th style="min-width:105px;">Cantidad (€)</th>';
+          <th style="width:74px; max-width:78px;">Cant. (€)</th>';
           html += '        <th style="min-width:165px;">Estado caja</th>';
           html += '        <th>Acción</th>';
           html += '      </tr>';
@@ -3809,7 +3783,7 @@
               html += '<option value="' + p + '"' + (currentSeller === p ? " selected" : "") + '>' + p + '</option>';
             });
             html += '  </select></td>';
-            html += '  <td><input type="number" step="0.01" min="0" data-sale-amount="' + escapeHtml(v.id) + '" value="' + currentAmount.toFixed(2) + '" style="padding:4px 6px; min-height:30px; font-size:0.76rem;" /></td>';
+            html += '  <td><input type="number" step="0.01" min="0" data-sale-amount="' + escapeHtml(v.id) + '" value="' + currentAmount.toFixed(2) + '" style="width:68px; max-width:68px; padding:3px 5px; min-height:28px; font-size:0.74rem;" /></td>';
             html += '  <td><select data-sale-cashstatus="' + escapeHtml(v.id) + '" style="padding:4px 6px; min-height:30px; font-size:0.76rem;">';
             html += '    <option value="pending"' + (isPendingCash ? " selected" : "") + '>Pendiente de ingresar</option>';
             html += '    <option value="in_cash"' + (!isPendingCash ? " selected" : "") + '>En caja común</option>';
@@ -3826,22 +3800,16 @@
 
         /* Movimientos de caja compactos en verde (ingreso) o rojo (gasto) */
         html += '<div class="card">';
-        html += '  <h3 class="section-title" style="font-size:1rem; margin-bottom:10px;">Movimientos de caja</h3>';
-        html += '  <form id="manualCashForm" class="grid-4" style="margin-bottom:10px;">';
-        html += '    <select id="cashMovType">';
+        html += '  <div class="section-header" style="margin-bottom:10px;">';
+        html += '    <h3 class="section-title" style="font-size:1rem; margin:0;">Movimientos de caja</h3>';
+        html += '    <span class="badge badge-emerald tabular" style="font-size:0.84rem; padding:4px 10px;">Total en caja: ' + formatEur(state.cajaComun) + '</span>';
+        html += '  </div>'; 
+        html += '  <form id="manualCashForm" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">';
+        html += '    <select id="cashMovType" style="max-width:210px;">';
         html += '      <option value="Ingreso en caja">Ingreso (+)</option>';
         html += '      <option value="Gasto de caja">Gasto (-)</option>';
         html += '    </select>';
-        html += '    <select id="cashMovPerson">';
-        ALL_PEOPLE.forEach(function (p) {
-          html += '<option value="' + p + '">' + p + '</option>';
-        });
-        html += '    </select>';
-        html += '    <input type="number" id="cashMovAmount" step="0.01" min="0.01" required placeholder="Importe (€)" />';
-        html += '    <div style="display:flex; gap:6px;">';
-        html += '      <input type="text" id="cashMovNote" placeholder="Concepto..." />';
-        html += '      <button type="submit" class="btn btn-primary">Añadir</button>';
-        html += '    </div>';
+        html += '    <button type="submit" class="btn btn-primary">Añadir</button>';
         html += '  </form>';
 
         if (state.movimientosCaja.length === 0) {
@@ -3853,7 +3821,7 @@
             html += '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.78rem;">';
             html += '    <div style="min-width:0; flex:1;">';
             html += '      <span style="color:var(--text-dim);">' + escapeHtml(m.date) + '</span> · ';
-            html += '      <strong>' + escapeHtml(m.type) + '</strong> (' + escapeHtml(m.person) + ')';
+            html += '      <strong>' + escapeHtml(m.type) + '</strong>' + (m.person ? ' (' + escapeHtml(m.person) + ')' : '');
             if (m.note) {
               html += ' — <span style="color:var(--text-muted);">' + escapeHtml(m.note) + '</span>';
             }
@@ -4170,20 +4138,16 @@
         document.getElementById("manualCashForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const type = document.getElementById("cashMovType").value;
-          const person = document.getElementById("cashMovPerson").value;
-          const rawAmount = round2(parseFloat(document.getElementById("cashMovAmount").value) || 0);
-          const note = document.getElementById("cashMovNote").value.trim();
-          if (rawAmount <= 0) return;
-
+          const rawAmount = 1;
           const signed = type === "Gasto de caja" ? -rawAmount : rawAmount;
           state.cajaComun = round2(state.cajaComun + signed);
           state.movimientosCaja.unshift({
             id: "mov_" + Date.now(),
             date: todayISO(),
             type: type,
-            person: person,
+            person: "",
             amount: signed,
-            note: note
+            note: ""
           });
 
           saveState();
