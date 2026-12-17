@@ -3718,8 +3718,7 @@
         const toD = salesFilters.toDate;
         const hasSearchCriteria = Boolean(sQuery || fromD || toD);
 
-        const matchedSales = hasSearchCriteria
-          ? state.ventas.filter(function (v) {
+        const matchedSales = state.ventas.filter(function (v) {
               const vDate = String(v.date || "");
               if (fromD && vDate && vDate < fromD) return false;
               if (toD && vDate && vDate > toD) return false;
@@ -3735,8 +3734,7 @@
                 if (hay.indexOf(sQuery) === -1) return false;
               }
               return true;
-            })
-          : [];
+            });
 
         html += '<div class="card">';
         html += '  <div class="section-header" style="margin-bottom:10px;">';
@@ -3753,9 +3751,7 @@
         html += '    </div>';
         html += '  </div>';
 
-        if (!hasSearchCriteria) {
-          html += '<div style="font-size:0.78rem; color:var(--text-dim); margin-top:8px;">Escribe un término o selecciona una fecha para ver y editar las ventas.</div>';
-        } else if (matchedSales.length === 0) {
+        if (matchedSales.length === 0) {
           html += '<div class="empty-state" style="padding:14px;">No se encontraron ventas con ese filtro.</div>';
         } else {
           html += '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">Resultados: <strong class="tabular">' + matchedSales.length + '</strong></div>';
