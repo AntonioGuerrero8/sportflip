@@ -2128,12 +2128,7 @@
         const netCollected = round2(Math.max(0, finalPrice - shippingCost));
         const netProfit = round2(finalPrice - round2(item.cost || 0) - shippingCost);
 
-        let fundStatus = "Pendiente ingresar a Caja";
-        if (method === "Directo a Caja común") {
-          fundStatus = "En caja común";
-        } else if (seller === "Brenda" || method === "Vinted") {
-          fundStatus = "Pendiente en Vinted (Brenda)";
-        }
+        let fundStatus = seller === "Brenda" ? "Pendiente en Vinted (Brenda)" : "Pendiente ingresar a Caja";
 
         const wasVinted = Boolean(item.publishedVinted);
         const isVintedMethod = method === "Vinted";
@@ -2165,17 +2160,7 @@
           fundStatus: fundStatus
         });
 
-        if (fundStatus === "En caja común") {
-          state.cajaComun = round2(state.cajaComun + netCollected);
-          state.movimientosCaja.unshift({
-            id: "mov_" + Date.now(),
-            date: todayISO(),
-            type: "Ingreso venta",
-            person: seller,
-            amount: netCollected,
-            note: item.name + " (" + method + ")"
-          });
-        }
+
 
         saveState();
         closeSaleModal();
@@ -3826,7 +3811,10 @@
 
         /* Movimientos de caja compactos en verde (ingreso) o rojo (gasto) */
         html += '<div class="card">';
-        html += '  <h3 class="section-title" style="font-size:1rem; margin-bottom:10px;">Movimientos de caja</h3>';
+        html += '  <div class="section-header" style="margin-bottom:10px;">';
+        html += '    <h3 class="section-title" style="font-size:1rem; margin:0;">Movimientos de caja</h3>';
+        html += '    <span class="badge badge-emerald tabular" style="font-size:0.84rem; padding:4px 10px;">Total en caja: ' + formatEur(state.cajaComun) + '</span>';
+        html += '  </div>'; 
         html += '  <form id="manualCashForm" class="grid-4" style="margin-bottom:10px;">';
         html += '    <select id="cashMovType">';
         html += '      <option value="Ingreso en caja">Ingreso (+)</option>';
