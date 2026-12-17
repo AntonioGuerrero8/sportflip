@@ -1473,7 +1473,8 @@
           base.liquidacionesParciales.socios = {
             Nene: round2(Number(s.Nene) || 0),
             Ale: round2(Number(s.Ale) || 0),
-            David: round2(Number(s.David) || 0)
+            David: round2(Number(s.David) || 0),
+            Brenda: round2(Number(s.Brenda) || 0)
           };
         }
         return base;
@@ -3478,9 +3479,11 @@
             : (v.salePrice != null ? v.salePrice : 0);
           const net = round2(Number(rawNet) || 0);
           const seller = normalizeSellerName(v.seller);
+          const fStatus = String(v.fundStatus || "").trim().toLowerCase();
           const alreadyInCash =
-            v.fundStatus === "En caja común" ||
-            v.fundStatus === "Pasado a caja";
+            fStatus === "en caja común" ||
+            fStatus === "en caja comun" ||
+            fStatus === "pasado a caja";
           if (!alreadyInCash && net > 0) {
             rawByPerson[seller] = round2(rawByPerson[seller] + net);
           }
