@@ -654,7 +654,8 @@
     }
 
     table.sales-table {
-      min-width: 820px;
+      min-width: 0;
+      width: auto;
     }
 
     table.imp-table th,
@@ -3783,7 +3784,7 @@
               html += '<option value="' + p + '"' + (currentSeller === p ? " selected" : "") + '>' + p + '</option>';
             });
             html += '  </select></td>';
-            html += '  <td><input type="number" step="0.01" min="0" data-sale-amount="' + escapeHtml(v.id) + '" value="' + currentAmount.toFixed(2) + '" style="width:68px; max-width:68px; padding:3px 5px; min-height:28px; font-size:0.74rem;" /></td>';
+            html += '  <td style="width:66px; white-space:nowrap;"><input type="number" step="0.01" min="0" data-sale-amount="' + escapeHtml(v.id) + '" value="' + currentAmount.toFixed(2) + '" style="width:60px; min-width:60px; max-width:60px; padding:3px 5px; min-height:28px; font-size:0.74rem; display:inline-block;" /></td>';
             html += '  <td><select data-sale-cashstatus="' + escapeHtml(v.id) + '" style="padding:4px 6px; min-height:30px; font-size:0.76rem;">';
             html += '    <option value="pending"' + (isPendingCash ? " selected" : "") + '>Pendiente de ingresar</option>';
             html += '    <option value="in_cash"' + (!isPendingCash ? " selected" : "") + '>En caja común</option>';
