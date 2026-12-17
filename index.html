@@ -3764,7 +3764,7 @@
           html += '      <tr>';
           html += '        <th>Fecha / Prenda</th>';
           html += '        <th style="min-width:110px;">Quien vendió</th>';
-          html += '        <th style="min-width:105px;">Cantidad (€)</th>';
+          <th style="width:74px; max-width:78px;">Cant. (€)</th>';
           html += '        <th style="min-width:165px;">Estado caja</th>';
           html += '        <th>Acción</th>';
           html += '      </tr>';
@@ -3783,7 +3783,7 @@
               html += '<option value="' + p + '"' + (currentSeller === p ? " selected" : "") + '>' + p + '</option>';
             });
             html += '  </select></td>';
-            html += '  <td><input type="number" step="0.01" min="0" data-sale-amount="' + escapeHtml(v.id) + '" value="' + currentAmount.toFixed(2) + '" style="padding:4px 6px; min-height:30px; font-size:0.76rem;" /></td>';
+            html += '  <td><input type="number" step="0.01" min="0" data-sale-amount="' + escapeHtml(v.id) + '" value="' + currentAmount.toFixed(2) + '" style="width:68px; max-width:68px; padding:3px 5px; min-height:28px; font-size:0.74rem;" /></td>';
             html += '  <td><select data-sale-cashstatus="' + escapeHtml(v.id) + '" style="padding:4px 6px; min-height:30px; font-size:0.76rem;">';
             html += '    <option value="pending"' + (isPendingCash ? " selected" : "") + '>Pendiente de ingresar</option>';
             html += '    <option value="in_cash"' + (!isPendingCash ? " selected" : "") + '>En caja común</option>';
@@ -3804,22 +3804,12 @@
         html += '    <h3 class="section-title" style="font-size:1rem; margin:0;">Movimientos de caja</h3>';
         html += '    <span class="badge badge-emerald tabular" style="font-size:0.84rem; padding:4px 10px;">Total en caja: ' + formatEur(state.cajaComun) + '</span>';
         html += '  </div>'; 
-        html += '  <form id="manualCashForm" class="grid-4" style="margin-bottom:10px;">';
-        html += '    <select id="cashMovType">';
+        html += '  <form id="manualCashForm" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">';
+        html += '    <select id="cashMovType" style="max-width:210px;">';
         html += '      <option value="Ingreso en caja">Ingreso (+)</option>';
         html += '      <option value="Gasto de caja">Gasto (-)</option>';
         html += '    </select>';
-        html += '    <select id="cashMovPerson" title="Socio (opcional)">';
-        html += '      <option value="">General (sin socio)</option>';
-        ALL_PEOPLE.forEach(function (p) {
-          html += '<option value="' + p + '">' + p + '</option>';
-        });
-        html += '    </select>';
-        html += '    <input type="number" id="cashMovAmount" step="0.01" min="0.01" required placeholder="Importe (€)" />';
-        html += '    <div style="display:flex; gap:6px;">';
-        html += '      <input type="text" id="cashMovNote" placeholder="Concepto..." />';
-        html += '      <button type="submit" class="btn btn-primary">Añadir</button>';
-        html += '    </div>';
+        html += '    <button type="submit" class="btn btn-primary">Añadir</button>';
         html += '  </form>';
 
         if (state.movimientosCaja.length === 0) {
@@ -4148,20 +4138,16 @@
         document.getElementById("manualCashForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const type = document.getElementById("cashMovType").value;
-          const person = document.getElementById("cashMovPerson").value || "";
-          const rawAmount = round2(parseFloat(document.getElementById("cashMovAmount").value) || 0);
-          const note = document.getElementById("cashMovNote").value.trim();
-          if (rawAmount <= 0) return;
-
+          const rawAmount = 1;
           const signed = type === "Gasto de caja" ? -rawAmount : rawAmount;
           state.cajaComun = round2(state.cajaComun + signed);
           state.movimientosCaja.unshift({
             id: "mov_" + Date.now(),
             date: todayISO(),
             type: type,
-            person: person,
+            person: "",
             amount: signed,
-            note: note
+            note: ""
           });
 
           saveState();
