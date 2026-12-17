@@ -3570,7 +3570,7 @@
           state.liquidacionesParciales.socios = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
         }
 
-        if (mov.type === "Ingreso parcial socio" && ALL_PEOPLE.indexOf(mov.person) !== -1 && amt > 0) {
+        if ((mov.type === "Ingreso parcial socio" || mov.returnOrigin === "pending_partner") && ALL_PEOPLE.indexOf(mov.person) !== -1 && amt > 0) {
           if (mov.person === "Brenda") {
             state.liquidacionesParciales.brenda = round2(
               Math.max(0, (state.liquidacionesParciales.brenda || 0) - amt)
@@ -3860,9 +3860,9 @@
             html += '    </div>';
             html += '    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">';
             html += '      <span class="tabular" style="font-weight:800; white-space:nowrap; color:' + (isPos ? "#6ee7b7" : "#fda4af") + ';">' + (isPos ? "+" : "") + formatEur(m.amount) + '</span>';
-            html += '      <button type="button" class="btn btn-amber btn-sm" style="padding:4px 8px; min-height:28px; font-size:0.72rem;" data-undo-mov="' + escapeHtml(m.id) + '">Deshacer</button>';
+            html += '      <button type="button" class="btn btn-amber btn-sm" style="padding:4px 8px; min-height:28px; font-size:0.72rem;" data-undo-mov="' + escapeHtml(m.id) + '">Cancelar</button>';
             html += '      <button type="button" class="btn btn-sm" style="padding:4px 8px; min-height:28px; font-size:0.72rem;" data-edit-mov="' + escapeHtml(m.id) + '">Modificar</button>';
-            html += '      <button type="button" class="btn btn-danger btn-sm" style="padding:4px 8px; min-height:28px; font-size:0.72rem;" data-del-mov="' + escapeHtml(m.id) + '">Eliminar</button>';
+            html += '      ';
             html += '    </div>';
             html += '  </div>';
             html += '</div>';
@@ -3893,6 +3893,7 @@
               state.liquidacionesParciales.socios = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
             }
 
+            const restAfter = round2(Math.max(0, maxPend - amountToAdd));
             state.liquidacionesParciales.socios[person] = round2(
               (state.liquidacionesParciales.socios[person] || 0) + amountToAdd
             );
@@ -3903,7 +3904,8 @@
               type: "Ingreso parcial socio",
               person: person,
               amount: amountToAdd,
-              note: "Ingreso en Caja común (restante: " + formatEur(round2(maxPend - amountToAdd)) + ")"
+              returnOrigin: "pending_partner",
+              note: "Ingreso en Caja común (restante: " + formatEur(restAfter) + ")"
             });
 
             saveState();
@@ -4161,15 +4163,7 @@
 
         container.querySelectorAll("[data-del-mov]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            const id = btn.getAttribute("data-del-mov");
-            const mov = state.movimientosCaja.find(function (m) { return m.id === id; });
-            if (!mov) return;
-
-            state.cajaComun = round2(state.cajaComun - round2(Number(mov.amount) || 0));
-            state.movimientosCaja = state.movimientosCaja.filter(function (m) { return m.id !== id; });
-            saveState();
-            render();
-            showToast("Movimiento de caja eliminado");
+            undoCashMovement(btn.getAttribute("data-del-mov"));
           });
         });
 
