@@ -3473,11 +3473,12 @@
       function computePendingBalances() {
         const rawByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
 
-        state.ventas.forEach(function (v) {
-          const rawNet = v.netCollected != null && v.netCollected !== ""
-            ? v.netCollected
-            : (v.salePrice != null ? v.salePrice : 0);
-          const net = round2(Number(rawNet) || 0);
+        (Array.isArray(state.ventas) ? state.ventas : []).forEach(function (v) {
+          if (!v || typeof v !== "object") return;
+          const netCol = round2(Number(v.netCollected));
+          const saleP = round2(Number(v.salePrice));
+          const shipC = round2(Number(v.shippingCost) || 0);
+          const net = netCol > 0 ? netCol : (saleP > 0 ? round2(Math.max(0, saleP - shipC)) : 0);
           const seller = normalizeSellerName(v.seller);
           const fStatus = String(v.fundStatus || "").trim().toLowerCase();
           const alreadyInCash =
@@ -3485,32 +3486,17 @@
             fStatus === "en caja comun" ||
             fStatus === "pasado a caja";
           if (!alreadyInCash && net > 0) {
-            rawByPerson[seller] = round2(rawByPerson[seller] + net);
+            rawByPerson[seller] = round2((rawByPerson[seller] || 0) + net);
           }
         });
 
+        const lp = state.liquidacionesParciales || {};
+        const lpSocios = lp.socios || {};
         const settledByPerson = {
-          Nene: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.Nene || 0
-          ),
-          Ale: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.Ale || 0
-          ),
-          David: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.David || 0
-          ),
-          Brenda: round2(
-            (state.liquidacionesParciales && state.liquidacionesParciales.brenda || 0) +
-            (state.liquidacionesParciales &&
-             state.liquidacionesParciales.socios &&
-             state.liquidacionesParciales.socios.Brenda || 0)
-          )
+          Nene: round2(Number(lpSocios.Nene) || 0),
+          Ale: round2(Number(lpSocios.Ale) || 0),
+          David: round2(Number(lpSocios.David) || 0),
+          Brenda: round2((Number(lp.brenda) || 0) + (Number(lpSocios.Brenda) || 0))
         };
 
         const pendingByPerson = {};
