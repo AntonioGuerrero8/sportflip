@@ -3536,7 +3536,6 @@
           )
         };
 
-        const pendingByPerson = {};
         const manualArr = Array.isArray(state.saldosPendientesManual) ? state.saldosPendientesManual : [];
         const manualByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
         manualArr.forEach(function (entry) {
@@ -3544,12 +3543,19 @@
           manualByPerson[p] = round2((manualByPerson[p] || 0) + (Number(entry.amount) || 0));
         });
 
+        const overrides = state.saldosPendientesOverride && typeof state.saldosPendientesOverride === "object"
+          ? state.saldosPendientesOverride
+          : null;
+
+        const pendingByPerson = {};
         ALL_PEOPLE.forEach(function (p) {
-          const grossPending = round2((rawByPerson[p] || 0) + (manualByPerson[p] || 0));
-          const settled = settledByPerson[p] || 0;
-          // Si el ingreso parcial registrado supera lo que había antes o coincide con el total de ese socio,
-          // lo descontamos solo de su propio saldo bruto (nunca del de otro socio).
-          pendingByPerson[p] = round2(Math.max(0, grossPending - settled));
+          if (overrides && Object.prototype.hasOwnProperty.call(overrides, p) && overrides[p] != null) {
+            pendingByPerson[p] = round2(Math.max(0, Number(overrides[p]) || 0));
+          } else {
+            const grossPending = round2((rawByPerson[p] || 0) + (manualByPerson[p] || 0));
+            const settled = settledByPerson[p] || 0;
+            pendingByPerson[p] = round2(Math.max(0, grossPending - settled));
+          }
         });
 
         return pendingByPerson;
@@ -4524,14 +4530,14 @@
 (function () {
   function openManualPendingModal() {
     var existing = document.getElementById("manualPendingModal");
-    if (existing) { existing.classList.add("open"); return; }
+    if (existing) existing.remove();
     var backdrop = document.createElement("div");
     backdrop.id = "manualPendingModal";
     backdrop.className = "modal-backdrop open";
     backdrop.innerHTML =
       '<div class="modal-box">' +
         '<div class="modal-header">' +
-          '<h2 class="modal-title">Añadir saldo pendiente</h2>' +
+          '<h2 class="modal-title">Añadir / modificar saldo pendiente</h2>' +
           '<button type="button" class="btn btn-sm" id="btnCloseManPend">Cerrar</button>' +
         '</div>' +
         '<form id="manualPendingForm">' +
@@ -4545,8 +4551,15 @@
             '</select>' +
           '</div>' +
           '<div class="form-group">' +
-            '<label class="field-label">Importe pendiente (€) *</label>' +
-            '<input type="number" id="manPendAmount" step="0.01" min="0.01" required placeholder="0.00" />' +
+            '<label class="field-label">Acción</label>' +
+            '<select id="manPendMode">' +
+              '<option value="add">Añadir / sumar cantidad al saldo actual</option>' +
+              '<option value="set">Fijar / modificar saldo exacto</option>' +
+            '</select>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="field-label">Importe (€) *</label>' +
+            '<input type="number" id="manPendAmount" step="0.01" min="0" required placeholder="20.00" />' +
           '</div>' +
           '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">' +
             '<button type="button" class="btn" id="btnCancelManPend">Cancelar</button>' +
@@ -4559,27 +4572,59 @@
     function closeMod() { backdrop.classList.remove("open"); }
     backdrop.querySelector("#btnCloseManPend").addEventListener("click", closeMod);
     backdrop.querySelector("#btnCancelManPend").addEventListener("click", closeMod);
+
+    var personSel = backdrop.querySelector("#manPendPerson");
+    var modeSel = backdrop.querySelector("#manPendMode");
+    var amtInp = backdrop.querySelector("#manPendAmount");
+
+    function syncDefaultAmount() {
+      if (typeof computePendingBalances === "function") {
+        var pend = computePendingBalances();
+        var cur = pend[personSel.value] || 0;
+        if (modeSel.value === "set") {
+          amtInp.value = cur.toFixed(2);
+        } else {
+          amtInp.value = "20.00";
+        }
+      }
+    }
+    personSel.addEventListener("change", syncDefaultAmount);
+    modeSel.addEventListener("change", syncDefaultAmount);
+    syncDefaultAmount();
+
     backdrop.querySelector("#manualPendingForm").addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var person = backdrop.querySelector("#manPendPerson").value;
-      var amt = parseFloat((backdrop.querySelector("#manPendAmount").value || "").replace(",", "."));
-      if (!isFinite(amt) || amt <= 0) {
+      var person = personSel.value;
+      var mode = modeSel.value;
+      var amt = parseFloat((amtInp.value || "").replace(",", "."));
+      if (!isFinite(amt) || amt < 0 || (mode === "add" && amt <= 0)) {
         if (typeof showToast === "function") showToast("Importe no válido", true);
         return;
       }
       if (typeof state !== "undefined") {
-        if (!Array.isArray(state.saldosPendientesManual)) state.saldosPendientesManual = [];
-        state.saldosPendientesManual.push({
-          id: "pend_" + Date.now(),
-          date: new Date().toISOString().slice(0, 10),
-          person: person,
-          amount: typeof round2 === "function" ? round2(amt) : Number(amt.toFixed(2))
-        });
+        var rounded = typeof round2 === "function" ? round2(amt) : Number(amt.toFixed(2));
+        if (mode === "set") {
+          if (!state.saldosPendientesOverride || typeof state.saldosPendientesOverride !== "object") {
+            state.saldosPendientesOverride = {};
+          }
+          state.saldosPendientesOverride[person] = rounded;
+        } else {
+          if (state.saldosPendientesOverride && Object.prototype.hasOwnProperty.call(state.saldosPendientesOverride, person)) {
+            state.saldosPendientesOverride[person] = round2((Number(state.saldosPendientesOverride[person]) || 0) + rounded);
+          } else {
+            if (!Array.isArray(state.saldosPendientesManual)) state.saldosPendientesManual = [];
+            state.saldosPendientesManual.push({
+              id: "pend_" + Date.now(),
+              date: new Date().toISOString().slice(0, 10),
+              person: person,
+              amount: rounded
+            });
+          }
+        }
         if (typeof saveState === "function") saveState();
         if (typeof render === "function") render();
-        if (typeof showToast === "function") showToast("Añadido saldo pendiente para " + person);
+        if (typeof showToast === "function") showToast(mode === "set" ? ("Saldo de " + person + " fijado en " + formatEur(rounded)) : ("Añadidos " + formatEur(rounded) + " a " + person));
       }
-      backdrop.querySelector("#manPendAmount").value = "";
       closeMod();
     });
   }
