@@ -1474,13 +1474,15 @@
         base.ventas = Array.isArray(raw.ventas) ? raw.ventas : [];
         base.comprasSocios = Array.isArray(raw.comprasSocios) ? raw.comprasSocios : [];
         base.movimientosCaja = Array.isArray(raw.movimientosCaja) ? raw.movimientosCaja : [];
+        base.saldosPendientesManual = Array.isArray(raw.saldosPendientesManual) ? raw.saldosPendientesManual : [];
         if (raw.liquidacionesParciales && typeof raw.liquidacionesParciales === "object") {
           base.liquidacionesParciales.brenda = round2(Number(raw.liquidacionesParciales.brenda) || 0);
           const s = raw.liquidacionesParciales.socios || {};
           base.liquidacionesParciales.socios = {
             Nene: round2(Number(s.Nene) || 0),
             Ale: round2(Number(s.Ale) || 0),
-            David: round2(Number(s.David) || 0)
+            David: round2(Number(s.David) || 0),
+            Brenda: round2(Number(s.Brenda) || 0)
           };
         }
         return base;
@@ -3485,16 +3487,27 @@
       /* ======================================================================
          CÁLCULO DE SALDOS PENDIENTES E INGRESOS PARCIALES A CAJA COMÚN
          ====================================================================== */
+      function computeSaleAmounts(sale) {
+        const salePrice = round2(sale && sale.salePrice != null ? sale.salePrice : (sale && sale.netCollected != null ? sale.netCollected : 0));
+        const shippingCost = round2(sale && sale.shippingCost != null ? sale.shippingCost : 0);
+        const cost = round2(sale && sale.cost != null ? sale.cost : 0);
+        const netCollected = round2(Math.max(0, salePrice - shippingCost));
+        const netProfit = round2(salePrice - cost - shippingCost);
+        return { salePrice: salePrice, shippingCost: shippingCost, cost: cost, netCollected: netCollected, netProfit: netProfit };
+      }
+
+      function isSaleInCash(sale) {
+        return Boolean(sale && (sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja"));
+      }
+
       function computePendingBalances() {
         const rawByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
 
         state.ventas.forEach(function (v) {
-          const net = round2(v.netCollected != null ? v.netCollected : v.salePrice);
+          const amt = computeSaleAmounts(v);
+          const net = amt.netCollected;
           const seller = ALL_PEOPLE.indexOf(v.seller) !== -1 ? v.seller : "Nene";
-          const alreadyInCash =
-            v.fundStatus === "En caja común" ||
-            v.fundStatus === "Pasado a caja";
-          if (!alreadyInCash && net > 0) {
+          if (!isSaleInCash(v) && net > 0) {
             rawByPerson[seller] = round2(rawByPerson[seller] + net);
           }
         });
@@ -3524,8 +3537,19 @@
         };
 
         const pendingByPerson = {};
+        const manualArr = Array.isArray(state.saldosPendientesManual) ? state.saldosPendientesManual : [];
+        const manualByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
+        manualArr.forEach(function (entry) {
+          const p = ALL_PEOPLE.indexOf(entry.person) !== -1 ? entry.person : "Nene";
+          manualByPerson[p] = round2((manualByPerson[p] || 0) + (Number(entry.amount) || 0));
+        });
+
         ALL_PEOPLE.forEach(function (p) {
-          pendingByPerson[p] = round2(Math.max(0, (rawByPerson[p] || 0) - (settledByPerson[p] || 0)));
+          const grossPending = round2((rawByPerson[p] || 0) + (manualByPerson[p] || 0));
+          const settled = settledByPerson[p] || 0;
+          // Si el ingreso parcial registrado supera lo que había antes o coincide con el total de ese socio,
+          // lo descontamos solo de su propio saldo bruto (nunca del de otro socio).
+          pendingByPerson[p] = round2(Math.max(0, grossPending - settled));
         });
 
         return pendingByPerson;
@@ -3534,12 +3558,11 @@
       function moveSaleToCashBox(saleId) {
         const sale = state.ventas.find(function (v) { return v.id === saleId; });
         if (!sale) return;
-        const alreadyInCash = sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja";
-        if (alreadyInCash) {
+        if (isSaleInCash(sale)) {
           showToast("Esta venta ya está pasada a Movimientos de caja");
           return;
         }
-        const net = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
+        const net = computeSaleAmounts(sale).netCollected;
         const seller = ALL_PEOPLE.indexOf(sale.seller) !== -1 ? sale.seller : "Nene";
 
         sale.fundStatus = "Pasado a caja";
@@ -3645,10 +3668,11 @@
         let totalNetProfit = 0;
 
         state.ventas.forEach(function (v) {
-          totalGross = round2(totalGross + round2(v.salePrice));
-          totalShipping = round2(totalShipping + round2(v.shippingCost));
-          totalProductCost = round2(totalProductCost + round2(v.cost));
-          totalNetProfit = round2(totalNetProfit + round2(v.netProfit));
+          const amt = computeSaleAmounts(v);
+          totalGross = round2(totalGross + amt.salePrice);
+          totalShipping = round2(totalShipping + amt.shippingCost);
+          totalProductCost = round2(totalProductCost + amt.cost);
+          totalNetProfit = round2(totalNetProfit + amt.netProfit);
         });
 
         const pendingByPerson = computePendingBalances();
@@ -3693,15 +3717,22 @@
           html += '  </div>';
         });
         html += '  </div>';
-        const pendingSalesList = state.ventas.filter(function (v) { return v.fundStatus !== "En caja común" && v.fundStatus !== "Pasado a caja"; });
-        if (pendingSalesList.length > 0) {
+        const pendingSalesList = state.ventas.filter(function (v) { return !isSaleInCash(v); });
+        const manualPendingList = Array.isArray(state.saldosPendientesManual) ? state.saldosPendientesManual : [];
+        if (pendingSalesList.length > 0 || manualPendingList.length > 0) {
           html += '  <div style="margin-top:10px; border-top:1px solid var(--border); padding-top:8px;">';
-          html += '    <div style="font-size:0.78rem; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Ventas pendientes de pasar a caja (' + pendingSalesList.length + ')</div>';
+          html += '    <div style="font-size:0.78rem; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Ventas y saldos pendientes de pasar a caja (' + (pendingSalesList.length + manualPendingList.length) + ')</div>';
           pendingSalesList.forEach(function (v) {
-            const net = round2(v.netCollected != null ? v.netCollected : v.salePrice);
+            const net = computeSaleAmounts(v).netCollected;
             html += '    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem; padding:4px 0; border-bottom:1px dashed rgba(255,255,255,0.06);">';
             html += '      <div><span style="color:var(--text-dim);">' + escapeHtml(v.date || "") + '</span> · <strong>' + escapeHtml(v.itemName) + '</strong> (' + escapeHtml(v.seller || "Nene") + ')</div>';
             html += '      <div class="tabular" style="font-weight:700; color:#fcd34d;">' + formatEur(net) + '</div>';
+            html += '    </div>';
+          });
+          manualPendingList.forEach(function (m) {
+            html += '    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.76rem; padding:4px 0; border-bottom:1px dashed rgba(255,255,255,0.06);">';
+            html += '      <div><span style="color:var(--text-dim);">' + escapeHtml(m.date || "") + '</span> · <strong>Saldo manual</strong> (' + escapeHtml(m.person || "Nene") + ')</div>';
+            html += '      <div style="display:flex; align-items:center; gap:6px;"><span class="tabular" style="font-weight:700; color:#fcd34d;">' + formatEur(m.amount) + '</span><button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px; min-height:22px; font-size:0.68rem;" data-del-manual-pend="' + escapeHtml(m.id) + '">✕</button></div>';
             html += '    </div>';
           });
           html += '  </div>';
@@ -4008,7 +4039,8 @@
 
             saveState();
             render();
-            showToast(person + " ingresó " + formatEur(amountToAdd) + " en Caja común");
+            var remainingAfter = round2(Math.max(0, maxPend - amountToAdd));
+            showToast(person + " ingresó " + formatEur(amountToAdd) + " en Caja (pendiente: " + formatEur(remainingAfter) + ")");
           });
         });
 
@@ -4053,6 +4085,16 @@
             saveState();
             render();
             showToast("Reembolsados " + formatEur(recAmount) + " a " + pur.partner);
+          });
+        });
+
+        container.querySelectorAll("[data-del-manual-pend]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-del-manual-pend");
+            state.saldosPendientesManual = (state.saldosPendientesManual || []).filter(function (m) { return m.id !== id; });
+            saveState();
+            render();
+            showToast("Saldo manual eliminado");
           });
         });
 
@@ -4125,14 +4167,15 @@
             const sale = state.ventas.find(function (v) { return v.id === saleId; });
             if (!sale) return;
             const newPrice = Math.max(0, round2(parseFloat(inp.value) || 0));
-            const shipCost = round2(sale.shippingCost || 0);
-            const oldNet = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
-            const newNet = round2(Math.max(0, newPrice - shipCost));
-            const alreadyInCash = sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja";
+            const prevAmt = computeSaleAmounts(sale);
+            const oldNet = prevAmt.netCollected;
+            const alreadyInCash = isSaleInCash(sale);
 
             sale.salePrice = newPrice;
+            const nextAmt = computeSaleAmounts(sale);
+            const newNet = nextAmt.netCollected;
             sale.netCollected = newNet;
-            sale.netProfit = round2(newPrice - round2(sale.cost || 0) - shipCost);
+            sale.netProfit = nextAmt.netProfit;
 
             if (alreadyInCash) {
               const diff = round2(newNet - oldNet);
@@ -4161,8 +4204,8 @@
             const sale = state.ventas.find(function (v) { return v.id === saleId; });
             if (!sale) return;
             const wantInCash = sel.value === "in_cash";
-            const alreadyInCash = sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja";
-            const net = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
+            const alreadyInCash = isSaleInCash(sale);
+            const net = computeSaleAmounts(sale).netCollected;
             const seller = ALL_PEOPLE.indexOf(sale.seller) !== -1 ? sale.seller : "Nene";
 
             if (wantInCash && !alreadyInCash) {
@@ -4207,8 +4250,8 @@
             const sale = state.ventas.find(function (v) { return v.id === id; });
             if (!sale) return;
 
-            if (sale.fundStatus === "En caja común" || sale.fundStatus === "Pasado a caja") {
-              const net = round2(sale.netCollected != null ? sale.netCollected : sale.salePrice);
+            if (isSaleInCash(sale)) {
+              const net = computeSaleAmounts(sale).netCollected;
               state.cajaComun = round2(state.cajaComun - net);
               state.movimientosCaja.unshift({
                 id: "mov_" + Date.now(),
@@ -4479,30 +4522,72 @@
     })();
   
 (function () {
+  function openManualPendingModal() {
+    var existing = document.getElementById("manualPendingModal");
+    if (existing) { existing.classList.add("open"); return; }
+    var backdrop = document.createElement("div");
+    backdrop.id = "manualPendingModal";
+    backdrop.className = "modal-backdrop open";
+    backdrop.innerHTML =
+      '<div class="modal-box">' +
+        '<div class="modal-header">' +
+          '<h2 class="modal-title">Añadir saldo pendiente</h2>' +
+          '<button type="button" class="btn btn-sm" id="btnCloseManPend">Cerrar</button>' +
+        '</div>' +
+        '<form id="manualPendingForm">' +
+          '<div class="form-group">' +
+            '<label class="field-label">Socio</label>' +
+            '<select id="manPendPerson">' +
+              '<option value="Nene">Nene</option>' +
+              '<option value="Ale">Ale</option>' +
+              '<option value="David">David</option>' +
+              '<option value="Brenda">Brenda</option>' +
+            '</select>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="field-label">Importe pendiente (€) *</label>' +
+            '<input type="number" id="manPendAmount" step="0.01" min="0.01" required placeholder="0.00" />' +
+          '</div>' +
+          '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">' +
+            '<button type="button" class="btn" id="btnCancelManPend">Cancelar</button>' +
+            '<button type="submit" class="btn btn-primary">Guardar saldo</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>';
+    document.body.appendChild(backdrop);
+
+    function closeMod() { backdrop.classList.remove("open"); }
+    backdrop.querySelector("#btnCloseManPend").addEventListener("click", closeMod);
+    backdrop.querySelector("#btnCancelManPend").addEventListener("click", closeMod);
+    backdrop.querySelector("#manualPendingForm").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var person = backdrop.querySelector("#manPendPerson").value;
+      var amt = parseFloat((backdrop.querySelector("#manPendAmount").value || "").replace(",", "."));
+      if (!isFinite(amt) || amt <= 0) {
+        if (typeof showToast === "function") showToast("Importe no válido", true);
+        return;
+      }
+      if (typeof state !== "undefined") {
+        if (!Array.isArray(state.saldosPendientesManual)) state.saldosPendientesManual = [];
+        state.saldosPendientesManual.push({
+          id: "pend_" + Date.now(),
+          date: new Date().toISOString().slice(0, 10),
+          person: person,
+          amount: typeof round2 === "function" ? round2(amt) : Number(amt.toFixed(2))
+        });
+        if (typeof saveState === "function") saveState();
+        if (typeof render === "function") render();
+        if (typeof showToast === "function") showToast("Añadido saldo pendiente para " + person);
+      }
+      backdrop.querySelector("#manPendAmount").value = "";
+      closeMod();
+    });
+  }
+
   document.addEventListener("click", function (e) {
-    const btn = e.target && e.target.closest ? e.target.closest("#btnAddPendingManual") : null;
+    var btn = e.target && e.target.closest ? e.target.closest("#btnAddPendingManual") : null;
     if (!btn) return;
-    const person = prompt("Socio (Nene, Ale, David, Brenda):", "Nene");
-    if (!person) return;
-    const cleanPerson = (typeof ALL_PEOPLE !== "undefined" && ALL_PEOPLE.indexOf(person.trim()) !== -1) ? person.trim() : "Nene";
-    const rawAmt = prompt("Importe pendiente (€):");
-    const amt = parseFloat((rawAmt || "").replace(",", "."));
-    if (!isFinite(amt) || amt <= 0) {
-      if (typeof showToast === "function") showToast("Importe no válido");
-      return;
-    }
-    if (typeof state !== "undefined") {
-      if (!Array.isArray(state.saldosPendientesManual)) state.saldosPendientesManual = [];
-      state.saldosPendientesManual.push({
-        id: "pend_" + Date.now(),
-        date: new Date().toISOString().slice(0, 10),
-        person: cleanPerson,
-        amount: typeof round2 === "function" ? round2(amt) : Number(amt.toFixed(2))
-      });
-      if (typeof saveState === "function") saveState();
-      if (typeof render === "function") render();
-      if (typeof showToast === "function") showToast("Añadido saldo pendiente para " + cleanPerson);
-    }
+    openManualPendingModal();
   });
 })();
 </script>
