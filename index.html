@@ -3512,30 +3512,6 @@
           }
         });
 
-        const settledByPerson = {
-          Nene: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.Nene || 0
-          ),
-          Ale: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.Ale || 0
-          ),
-          David: round2(
-            state.liquidacionesParciales &&
-            state.liquidacionesParciales.socios &&
-            state.liquidacionesParciales.socios.David || 0
-          ),
-          Brenda: round2(
-            (state.liquidacionesParciales && state.liquidacionesParciales.brenda || 0) +
-            (state.liquidacionesParciales &&
-             state.liquidacionesParciales.socios &&
-             state.liquidacionesParciales.socios.Brenda || 0)
-          )
-        };
-
         const manualArr = Array.isArray(state.saldosPendientesManual) ? state.saldosPendientesManual : [];
         const manualByPerson = { Nene: 0, Ale: 0, David: 0, Brenda: 0 };
         manualArr.forEach(function (entry) {
@@ -3552,9 +3528,7 @@
           if (overrides && Object.prototype.hasOwnProperty.call(overrides, p) && overrides[p] != null) {
             pendingByPerson[p] = round2(Math.max(0, Number(overrides[p]) || 0));
           } else {
-            const grossPending = round2((rawByPerson[p] || 0) + (manualByPerson[p] || 0));
-            const settled = settledByPerson[p] || 0;
-            pendingByPerson[p] = round2(Math.max(0, grossPending - settled));
+            pendingByPerson[p] = round2(Math.max(0, (rawByPerson[p] || 0) + (manualByPerson[p] || 0)));
           }
         });
 
@@ -4033,6 +4007,22 @@
             state.liquidacionesParciales.socios[person] = round2(
               (state.liquidacionesParciales.socios[person] || 0) + amountToAdd
             );
+            // Marcar ventas pendientes de ese socio como pasadas a caja hasta cubrir amountToAdd
+            var remainingToMark = amountToAdd;
+            for (var i = state.ventas.length - 1; i >= 0 && remainingToMark > 0; i--) {
+              var sv = state.ventas[i];
+              var sSeller = ALL_PEOPLE.indexOf(sv.seller) !== -1 ? sv.seller : "Nene";
+              if (sSeller === person && !isSaleInCash(sv)) {
+                var sNet = computeSaleAmounts(sv).netCollected;
+                if (sNet <= remainingToMark + 0.009) {
+                  sv.fundStatus = "Pasado a caja";
+                  remainingToMark = round2(Math.max(0, remainingToMark - sNet));
+                }
+              }
+            }
+            if (state.saldosPendientesOverride && Object.prototype.hasOwnProperty.call(state.saldosPendientesOverride, person)) {
+              state.saldosPendientesOverride[person] = round2(Math.max(0, (Number(state.saldosPendientesOverride[person]) || 0) - amountToAdd));
+            }
             state.cajaComun = round2(state.cajaComun + amountToAdd);
             state.movimientosCaja.unshift({
               id: "mov_" + Date.now(),
