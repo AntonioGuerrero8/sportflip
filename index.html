@@ -1425,6 +1425,13 @@
         pageSize: 25
       };
 
+      let cashFilters = {
+        search: "",
+        direction: "all",
+        fromDate: "",
+        toDate: ""
+      };
+
       let selectedOrderId = "none";
 
       let importRows = [];
@@ -3840,9 +3847,73 @@
         }
         html += '</div>';
 
-        /* Movimientos de caja compactos en verde (ingreso) o rojo (gasto) */
+        /* Movimientos de caja compactos con filtro por fechas/tipo, totales y concepto en línea */
+        let totalCashIn = 0;
+        let totalCashOut = 0;
+        state.movimientosCaja.forEach(function (m) {
+          const amt = round2(Number(m.amount) || 0);
+          if (amt >= 0) totalCashIn = round2(totalCashIn + amt);
+          else totalCashOut = round2(totalCashOut + Math.abs(amt));
+        });
+
+        const cQuery = cashFilters.search.trim().toLowerCase();
+        const cFrom = cashFilters.fromDate;
+        const cTo = cashFilters.toDate;
+        const cDir = cashFilters.direction;
+        const hasCashFilter = Boolean(cQuery || cFrom || cTo || cDir !== "all");
+
+        const filteredCashMovs = hasCashFilter
+          ? state.movimientosCaja.filter(function (m) {
+              const mDate = String(m.date || "");
+              const amt = Number(m.amount) || 0;
+              if (cDir === "in" && amt < 0) return false;
+              if (cDir === "out" && amt >= 0) return false;
+              if (cFrom && mDate && mDate < cFrom) return false;
+              if (cTo && mDate && mDate > cTo) return false;
+              if (cQuery) {
+                const hay = (
+                  (m.type || "") + " " +
+                  (m.note || "") + " " +
+                  (m.person || "") + " " +
+                  mDate
+                ).toLowerCase();
+                if (hay.indexOf(cQuery) === -1) return false;
+              }
+              return true;
+            })
+          : [];
+
+        let filteredCashIn = 0;
+        let filteredCashOut = 0;
+        filteredCashMovs.forEach(function (m) {
+          const amt = round2(Number(m.amount) || 0);
+          if (amt >= 0) filteredCashIn = round2(filteredCashIn + amt);
+          else filteredCashOut = round2(filteredCashOut + Math.abs(amt));
+        });
+
         html += '<div class="card">';
-        html += '  <h3 class="section-title" style="font-size:1rem; margin-bottom:10px;">Movimientos de caja</h3>';
+        html += '  <div class="section-header" style="margin-bottom:10px;">';
+        html += '    <h3 class="section-title" style="font-size:1rem; margin:0;">Movimientos de caja</h3>';
+        html += '    <span class="badge tabular">' + state.movimientosCaja.length + ' movimientos</span>';
+        html += '  </div>';
+
+        html += '  <div class="grid-2" style="margin-bottom:10px;">';
+        html += '    <div class="card-dark" style="border-color:rgba(16,185,129,0.4);">';
+        html += '      <div style="font-size:0.72rem; color:#6ee7b7; font-weight:700;">Total ingresos</div>';
+        html += '      <div class="tabular" style="font-weight:800; font-size:1.08rem; color:#6ee7b7;">+' + formatEur(hasCashFilter ? filteredCashIn : totalCashIn) + '</div>';
+        if (hasCashFilter) {
+          html += '    <div class="tabular" style="font-size:0.68rem; color:var(--text-dim);">Global: +' + formatEur(totalCashIn) + '</div>';
+        }
+        html += '    </div>';
+        html += '    <div class="card-dark" style="border-color:rgba(244,63,94,0.4);">';
+        html += '      <div style="font-size:0.72rem; color:#fda4af; font-weight:700;">Total gastos</div>';
+        html += '      <div class="tabular" style="font-weight:800; font-size:1.08rem; color:#fda4af;">-' + formatEur(hasCashFilter ? filteredCashOut : totalCashOut) + '</div>';
+        if (hasCashFilter) {
+          html += '    <div class="tabular" style="font-size:0.68rem; color:var(--text-dim);">Global: -' + formatEur(totalCashOut) + '</div>';
+        }
+        html += '    </div>';
+        html += '  </div>';
+
         html += '  <form id="manualCashForm" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">';
         html += '    <select id="cashMovType" style="min-width:140px;">';
         html += '      <option value="Ingreso en caja">Ingreso (+)</option>';
@@ -3852,18 +3923,39 @@
         html += '    <button type="submit" class="btn btn-primary">Añadir</button>';
         html += '  </form>';
 
+        html += '  <div class="card-dark" style="margin-bottom:10px;">';
+        html += '    <div class="grid-sales-filter">';
+        html += '      <div><label class="field-label">Buscar concepto o tipo</label><input type="text" id="cashSearchInput" placeholder="Ej. Barcelona, Venta, Gasto..." value="' + escapeHtml(cashFilters.search) + '" /></div>';
+        html += '      <div><label class="field-label">Desde fecha</label><input type="date" id="cashFromDate" value="' + escapeHtml(cashFilters.fromDate) + '" /></div>';
+        html += '      <div><label class="field-label">Hasta fecha</label><input type="date" id="cashToDate" value="' + escapeHtml(cashFilters.toDate) + '" /></div>';
+        html += '      <div style="display:flex; gap:6px; align-items:flex-end;">';
+        html += '        <select id="cashDirFilter" style="min-width:118px;">';
+        html += '          <option value="all"' + (cDir === "all" ? " selected" : "") + '>Todos</option>';
+        html += '          <option value="in"' + (cDir === "in" ? " selected" : "") + '>Ingresos (+)</option>';
+        html += '          <option value="out"' + (cDir === "out" ? " selected" : "") + '>Gastos (-)</option>';
+        html += '        </select>';
+        html += '        <button type="button" class="btn" id="btnClearCashFilter">Limpiar</button>';
+        html += '      </div>';
+        html += '    </div>';
+        html += '  </div>';
+
         if (state.movimientosCaja.length === 0) {
           html += '<div class="empty-state" style="padding:10px;">No hay movimientos de caja todavía.</div>';
+        } else if (!hasCashFilter) {
+          html += '<div style="font-size:0.78rem; color:var(--text-dim); padding:6px 2px;">Selecciona un rango de fechas, tipo (ingresos/gastos) o escribe un concepto para ver los asientos.</div>';
+        } else if (filteredCashMovs.length === 0) {
+          html += '<div class="empty-state" style="padding:10px;">No hay movimientos de caja con ese filtro.</div>';
         } else {
-          state.movimientosCaja.forEach(function (m) {
+          html += '<div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:6px;">Mostrando <strong class="tabular">' + filteredCashMovs.length + '</strong> asientos</div>';
+          filteredCashMovs.forEach(function (m) {
             const isPos = Number(m.amount) >= 0;
             html += '<div class="mov-row-card ' + (isPos ? "mov-in" : "mov-out") + '">';
             html += '  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.78rem;">';
-            html += '    <div style="min-width:0; flex:1;">';
+            html += '    <div style="min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">';
             html += '      <span style="color:var(--text-dim);">' + escapeHtml(m.date) + '</span> · ';
             html += '      <strong>' + escapeHtml(m.type) + '</strong>';
             if (m.note) {
-              html += '<div style="font-size:0.76rem; color:var(--text-main); margin-top:3px; word-break:break-word;"><span style="color:var(--text-muted);">Concepto:</span> ' + escapeHtml(m.note) + '</div>';
+              html += ' <span style="color:var(--text-muted);">·</span> <span style="color:var(--text-main);">' + escapeHtml(m.note) + '</span>';
             }
             html += '    </div>';
             html += '    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">';
@@ -4180,6 +4272,55 @@
             showToast("Movimiento de caja eliminado");
           });
         });
+
+        const cSearch = document.getElementById("cashSearchInput");
+        if (cSearch) {
+          cSearch.addEventListener("input", function (e) {
+            cashFilters.search = e.target.value;
+            const pos = e.target.selectionStart;
+            render();
+            const next = document.getElementById("cashSearchInput");
+            if (next) {
+              next.focus();
+              next.setSelectionRange(pos, pos);
+            }
+          });
+        }
+
+        const cFromInp = document.getElementById("cashFromDate");
+        if (cFromInp) {
+          cFromInp.addEventListener("change", function (e) {
+            cashFilters.fromDate = e.target.value;
+            render();
+          });
+        }
+
+        const cToInp = document.getElementById("cashToDate");
+        if (cToInp) {
+          cToInp.addEventListener("change", function (e) {
+            cashFilters.toDate = e.target.value;
+            render();
+          });
+        }
+
+        const cDirSel = document.getElementById("cashDirFilter");
+        if (cDirSel) {
+          cDirSel.addEventListener("change", function (e) {
+            cashFilters.direction = e.target.value;
+            render();
+          });
+        }
+
+        const clearCashBtn = document.getElementById("btnClearCashFilter");
+        if (clearCashBtn) {
+          clearCashBtn.addEventListener("click", function () {
+            cashFilters.search = "";
+            cashFilters.direction = "all";
+            cashFilters.fromDate = "";
+            cashFilters.toDate = "";
+            render();
+          });
+        }
 
         document.getElementById("manualCashForm").addEventListener("submit", function (e) {
           e.preventDefault();
