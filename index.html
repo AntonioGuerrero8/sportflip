@@ -3862,6 +3862,9 @@
             html += '    <div style="min-width:0; flex:1;">';
             html += '      <span style="color:var(--text-dim);">' + escapeHtml(m.date) + '</span> · ';
             html += '      <strong>' + escapeHtml(m.type) + '</strong>';
+            if (m.note) {
+              html += '<div style="font-size:0.76rem; color:var(--text-main); margin-top:3px; word-break:break-word;"><span style="color:var(--text-muted);">Concepto:</span> ' + escapeHtml(m.note) + '</div>';
+            }
             html += '    </div>';
             html += '    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">';
             html += '      <span class="tabular" style="font-weight:800; white-space:nowrap; color:' + (isPos ? "#6ee7b7" : "#fda4af") + ';">' + (isPos ? "+" : "") + formatEur(m.amount) + '</span>';
