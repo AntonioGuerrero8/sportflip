@@ -1472,6 +1472,73 @@
     </div>
   </div>
 
+
+  <!-- MODAL 8: EDITAR LÍNEA DE PEDIDO (EN CAMINO) -->
+  <div id="orderLineModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title">Preparar prenda del pedido</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseOrderLineModal">Cerrar</button>
+      </div>
+      <form id="orderLineForm">
+        <div class="form-group">
+          <label class="field-label">Nombre / Descripción</label>
+          <input type="text" id="olName" required />
+        </div>
+        <div class="grid-3">
+          <div class="form-group">
+            <label class="field-label">Categoría</label>
+            <select id="olCategory"></select>
+          </div>
+          <div class="form-group">
+            <label class="field-label">Talla</label>
+            <select id="olSize"></select>
+          </div>
+          <div class="form-group">
+            <label class="field-label">Cantidad</label>
+            <input type="number" id="olQty" min="1" step="1" />
+          </div>
+        </div>
+        <div class="form-group card-dark">
+          <label class="field-label" style="color:#93c5fd;">Proveedor</label>
+          <select id="olSupplierSelect"></select>
+          <div style="margin-top:8px;">
+            <label class="checkbox-row" style="font-size:0.78rem; color:#fcd34d;">
+              <input type="checkbox" id="olApplySupplierAll" />
+              <span>Aplicar este proveedor a todas las líneas del pedido</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group card-dark">
+          <label class="field-label" style="color:#6ee7b7;">Imagen de medidas para la futura venta</label>
+          <input type="file" id="olChartInput" accept="image/*" />
+          <div id="olChartPreviewWrap" style="display:none; align-items:center; gap:10px; margin-top:8px;">
+            <img id="olChartPreview" src="" alt="Cuadro de medidas" style="width:68px; height:68px; border-radius:8px; object-fit:cover; border:1px solid var(--border);" />
+            <button type="button" class="btn btn-danger btn-sm" id="btnRemoveOlChart">Quitar medidas</button>
+          </div>
+          <div style="margin-top:8px;">
+            <label class="checkbox-row" style="font-size:0.78rem; color:#6ee7b7;">
+              <input type="checkbox" id="olApplyChartAll" />
+              <span>Aplicar esta imagen de medidas a todas las líneas del pedido</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group card-dark">
+          <label class="field-label">Foto de la prenda (opcional)</label>
+          <input type="file" id="olPhotoInput" accept="image/*" />
+          <div id="olPhotoPreviewWrap" style="display:none; align-items:center; gap:10px; margin-top:8px;">
+            <img id="olPhotoPreview" src="" alt="Foto prenda" style="width:68px; height:68px; border-radius:8px; object-fit:cover; border:1px solid var(--border);" />
+            <button type="button" class="btn btn-danger btn-sm" id="btnRemoveOlPhoto">Quitar foto</button>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+          <button type="button" class="btn" id="btnCancelOrderLineModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar en pedido</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     (function () {
       "use strict";
@@ -2857,6 +2924,7 @@
           for (let i = 0; i < count; i++) {
             const itemId = "item_" + Date.now() + "_" + idx + "_" + i + "_" + Math.random().toString(36).slice(2, 5);
             createdIds.push(itemId);
+            const supObjPush = it.supplierId ? getSupplierById(it.supplierId) : null;
             state.prendas.unshift({
               id: itemId,
               orderId: orderId || "",
@@ -2872,6 +2940,9 @@
               manager: location || "Trasmallo",
               status: "Disponible",
               publishedVinted: false,
+              supplierId: it.supplierId || "",
+              supplierName: it.supplierName || (supObjPush ? supObjPush.name : ""),
+              sizeChartPhoto: it.sizeChartPhoto || "",
               photo: itemPhoto,
               sold: false
             });
@@ -3304,19 +3375,34 @@
 
             if (Array.isArray(ord.items) && ord.items.length > 0) {
               html += '<div class="card-dark" style="margin-top:10px;">';
-              ord.items.forEach(function (it) {
+              ord.items.forEach(function (it, itIdx) {
                 const unitCostShown = round2((it.baseEur || 0) + (it.shipPerUnit || 0));
                 const cleanName = cleanProductDescription(it.name, it.category);
                 const itemSize = normalizeSize(it.size || "Única");
                 const thumbSrc = it.photo || generateThumbForProduct(cleanName, it.category);
-                html += '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid var(--border); font-size:0.79rem; gap:8px;">';
-                html += '  <div style="display:flex; align-items:center; gap:8px; min-width:0;">';
+                const supLbl = it.supplierName || (it.supplierId && getSupplierById(it.supplierId) ? getSupplierById(it.supplierId).name : "");
+                const hasChart = Boolean(it.sizeChartPhoto || (it.supplierId && getSupplierById(it.supplierId) && getSupplierById(it.supplierId).sizeChartPhoto));
+                html += '<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.79rem; gap:8px; flex-wrap:wrap;">';
+                html += '  <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">';
                 if (thumbSrc) {
-                  html += '<img src="' + escapeHtml(thumbSrc) + '" alt="" style="width:32px;height:32px;border-radius:6px;object-fit:cover;flex-shrink:0;" />';
+                  html += '<img src="' + escapeHtml(thumbSrc) + '" alt="" style="width:34px;height:34px;border-radius:6px;object-fit:cover;flex-shrink:0;" />';
                 }
-                html += '    <span><strong>' + it.qty + 'x</strong> ' + escapeHtml(cleanName) + ' <span style="color:var(--text-muted);">(' + escapeHtml(it.category) + ' · Talla ' + escapeHtml(itemSize) + ' · ' + it.weightGrams + 'g · base ' + formatEur(it.baseEur || 0) + ' + envío ' + formatEur(it.shipPerUnit || 0) + ')</span></span>';
+                html += '    <div>';
+                html += '      <strong>' + it.qty + 'x</strong> ' + escapeHtml(cleanName) + ' <span style="color:var(--text-muted);">(' + escapeHtml(it.category) + ' · Talla ' + escapeHtml(itemSize) + ' · ' + it.weightGrams + 'g · base ' + formatEur(it.baseEur || 0) + ' + envío ' + formatEur(it.shipPerUnit || 0) + ')</span>';
+                if (supLbl || hasChart) {
+                  html += '      <div class="badges-row" style="margin-top:3px; margin-bottom:0;">';
+                  if (supLbl) html += '        <span class="badge badge-blue">Prov: ' + escapeHtml(supLbl) + '</span>';
+                  if (hasChart) html += '        <span class="badge badge-emerald">✓ Medidas</span>';
+                  html += '      </div>';
+                }
+                html += '    </div>';
                 html += '  </div>';
-                html += '  <span class="tabular" style="color:#6ee7b7; font-weight:800; white-space:nowrap;">Coste real: ' + formatEur(unitCostShown) + '/ud</span>';
+                html += '  <div style="display:flex; align-items:center; gap:8px;">';
+                html += '    <span class="tabular" style="color:#6ee7b7; font-weight:800; white-space:nowrap;">' + formatEur(unitCostShown) + '/ud</span>';
+                if (!isReceived) {
+                  html += '  <button type="button" class="btn btn-sm" data-edit-ord-line="' + escapeHtml(ord.id) + '" data-line-idx="' + itIdx + '">Editar prenda</button>';
+                }
+                html += '  </div>';
                 html += '</div>';
               });
               html += '</div>';
@@ -3400,6 +3486,12 @@
             } else if (ev.key === "Escape") {
               render();
             }
+          });
+        });
+
+        container.querySelectorAll("[data-edit-ord-line]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            openOrderLineModal(btn.getAttribute("data-edit-ord-line"), parseInt(btn.getAttribute("data-line-idx"), 10));
           });
         });
 
@@ -4800,6 +4892,135 @@
         openSuppliersModal();
         populateSupplierSelect(state.proveedores[0].id);
         showToast("Proveedor guardado");
+      });
+
+
+      let editingOrderLine = { orderId: null, lineIdx: -1, photo: "", chart: "" };
+
+      function openOrderLineModal(orderId, lineIdx) {
+        const ord = state.pedidos.find(function (o) { return o.id === orderId; });
+        if (!ord || !Array.isArray(ord.items) || !ord.items[lineIdx]) return;
+        const it = ord.items[lineIdx];
+        editingOrderLine = {
+          orderId: orderId,
+          lineIdx: lineIdx,
+          photo: it.photo || "",
+          chart: it.sizeChartPhoto || ""
+        };
+
+        const catSel = document.getElementById("olCategory");
+        catSel.innerHTML = CATEGORIES.map(function (c) {
+          return '<option value="' + escapeHtml(c) + '"' + (c === it.category ? " selected" : "") + '>' + escapeHtml(c) + '</option>';
+        }).join("");
+
+        const sizeSel = document.getElementById("olSize");
+        const normSz = normalizeSize(it.size || "M");
+        sizeSel.innerHTML = SIZES.map(function (s) {
+          return '<option value="' + escapeHtml(s) + '"' + (s === normSz ? " selected" : "") + '>' + escapeHtml(s) + '</option>';
+        }).join("");
+
+        ensureSuppliersState();
+        const supSel = document.getElementById("olSupplierSelect");
+        let sHtml = '<option value="">Sin proveedor</option>';
+        state.proveedores.forEach(function (s) {
+          sHtml += '<option value="' + escapeHtml(s.id) + '"' + (it.supplierId === s.id ? " selected" : "") + '>' + escapeHtml((s.favorite ? "★ " : "") + s.name) + '</option>';
+        });
+        supSel.innerHTML = sHtml;
+
+        document.getElementById("olName").value = it.name || "";
+        document.getElementById("olQty").value = it.qty || 1;
+        document.getElementById("olApplySupplierAll").checked = false;
+        document.getElementById("olApplyChartAll").checked = false;
+        document.getElementById("olChartInput").value = "";
+        document.getElementById("olPhotoInput").value = "";
+
+        const cWrap = document.getElementById("olChartPreviewWrap");
+        const cImg = document.getElementById("olChartPreview");
+        if (editingOrderLine.chart) { cImg.src = editingOrderLine.chart; cWrap.style.display = "flex"; }
+        else { cImg.src = ""; cWrap.style.display = "none"; }
+
+        const pWrap = document.getElementById("olPhotoPreviewWrap");
+        const pImg = document.getElementById("olPhotoPreview");
+        if (editingOrderLine.photo) { pImg.src = editingOrderLine.photo; pWrap.style.display = "flex"; }
+        else { pImg.src = ""; pWrap.style.display = "none"; }
+
+        document.getElementById("orderLineModal").classList.add("open");
+      }
+
+      document.getElementById("btnCloseOrderLineModal").addEventListener("click", function () {
+        document.getElementById("orderLineModal").classList.remove("open");
+      });
+      document.getElementById("btnCancelOrderLineModal").addEventListener("click", function () {
+        document.getElementById("orderLineModal").classList.remove("open");
+      });
+
+      document.getElementById("olChartInput").addEventListener("change", function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        compressImageFile(f, function (dataUrl) {
+          editingOrderLine.chart = dataUrl;
+          document.getElementById("olChartPreview").src = dataUrl;
+          document.getElementById("olChartPreviewWrap").style.display = "flex";
+        });
+      });
+      document.getElementById("btnRemoveOlChart").addEventListener("click", function () {
+        editingOrderLine.chart = "";
+        document.getElementById("olChartInput").value = "";
+        document.getElementById("olChartPreviewWrap").style.display = "none";
+      });
+
+      document.getElementById("olPhotoInput").addEventListener("change", function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        compressImageFile(f, function (dataUrl) {
+          editingOrderLine.photo = dataUrl;
+          document.getElementById("olPhotoPreview").src = dataUrl;
+          document.getElementById("olPhotoPreviewWrap").style.display = "flex";
+        });
+      });
+      document.getElementById("btnRemoveOlPhoto").addEventListener("click", function () {
+        editingOrderLine.photo = "";
+        document.getElementById("olPhotoInput").value = "";
+        document.getElementById("olPhotoPreviewWrap").style.display = "none";
+      });
+
+      document.getElementById("orderLineForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const ord = state.pedidos.find(function (o) { return o.id === editingOrderLine.orderId; });
+        if (!ord || !Array.isArray(ord.items) || !ord.items[editingOrderLine.lineIdx]) return;
+
+        const supId = document.getElementById("olSupplierSelect").value;
+        const supObj = supId ? getSupplierById(supId) : null;
+        const supName = supObj ? supObj.name : "";
+        const applySupAll = document.getElementById("olApplySupplierAll").checked;
+        const applyChartAll = document.getElementById("olApplyChartAll").checked;
+
+        const line = ord.items[editingOrderLine.lineIdx];
+        line.name = cleanProductDescription(document.getElementById("olName").value, document.getElementById("olCategory").value);
+        line.category = document.getElementById("olCategory").value;
+        line.size = normalizeSize(document.getElementById("olSize").value);
+        line.qty = Math.max(1, parseInt(document.getElementById("olQty").value, 10) || 1);
+        line.supplierId = supId;
+        line.supplierName = supName;
+        line.sizeChartPhoto = editingOrderLine.chart || "";
+        line.photo = editingOrderLine.photo || generateThumbForProduct(line.name, line.category);
+
+        if (applySupAll) {
+          ord.items.forEach(function (other) {
+            other.supplierId = supId;
+            other.supplierName = supName;
+          });
+        }
+        if (applyChartAll) {
+          ord.items.forEach(function (other) {
+            other.sizeChartPhoto = editingOrderLine.chart || "";
+          });
+        }
+
+        saveState();
+        document.getElementById("orderLineModal").classList.remove("open");
+        render();
+        showToast("Prenda del pedido actualizada");
       });
 
       /* ======================================================================
