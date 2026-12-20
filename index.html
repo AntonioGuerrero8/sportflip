@@ -872,6 +872,44 @@
       accent-color: var(--emerald);
     }
 
+
+    .quick-replies-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .reply-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px;
+    }
+    .reply-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .reply-text {
+      font-size: 0.82rem;
+      color: var(--text-main);
+      white-space: pre-wrap;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .sizechart-preview-img {
+      width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      display: block;
+    }
+
     .empty-state {
       text-align: center;
       padding: 28px 16px;
@@ -1014,6 +1052,22 @@
               <option value="Reservado">Reservado</option>
               <option value="Vendido">Vendido</option>
             </select>
+          </div>
+        </div>
+
+        <div class="form-group card-dark">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+            <label class="field-label" style="margin:0; color:#93c5fd;">Proveedor / Cuadro de tallas heredado</label>
+            <button type="button" class="btn btn-sm" id="btnOpenSuppliersFromItem">Gestionar proveedores</button>
+          </div>
+          <select id="itemSupplierSelect"></select>
+          <div style="margin-top:10px;">
+            <label class="field-label" style="color:#6ee7b7;">Imagen de medidas de ESTA prenda (opcional, prioridad máxima)</label>
+            <input type="file" id="itemSizeChartInput" accept="image/*" />
+            <div id="itemSizeChartPreviewWrap" style="margin-top:8px; display:none; align-items:center; gap:10px;">
+              <img id="itemSizeChartPreview" src="" alt="Cuadro de medidas" style="width:74px; height:74px; border-radius:10px; object-fit:cover; border:1px solid var(--border); background:var(--bg-input);" />
+              <button type="button" class="btn btn-danger btn-sm" id="btnRemoveItemSizeChart">Quitar medidas</button>
+            </div>
           </div>
         </div>
 
@@ -1366,6 +1420,58 @@
     </div>
   </div>
 
+
+  <!-- MODAL 6: RESPUESTAS RÁPIDAS Y CUADRO DE MEDIDAS -->
+  <div id="quickRepliesModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title" id="qrTitle">Respuestas rápidas</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseQrModal">Cerrar</button>
+      </div>
+      <div id="qrItemMeta" class="card-dark" style="margin-bottom:10px; font-size:0.8rem;"></div>
+      <div id="qrSizeChartBox" class="card-dark" style="margin-bottom:12px;"></div>
+      <div id="qrRepliesList" class="quick-replies-box"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: PROVEEDORES ILIMITADOS Y CUADROS DE TALLAS -->
+  <div id="suppliersModal" class="modal-backdrop">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <h2 class="modal-title">Proveedores y cuadros de tallas</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseSuppliersModal">Cerrar</button>
+      </div>
+      <form id="supplierForm" class="card-dark" style="margin-bottom:14px;">
+        <div class="grid-3">
+          <div class="form-group">
+            <label class="field-label">Nombre / código de proveedor *</label>
+            <input type="text" id="supName" required placeholder="Ej. Prov-Madrid-88" />
+          </div>
+          <div class="form-group">
+            <label class="field-label">Nota rápida (si salió bien, etc.)</label>
+            <input type="text" id="supNote" placeholder="Ej. Chándales talla fiel" />
+          </div>
+          <div class="form-group">
+            <label class="field-label">Imagen cuadro de tallas (opcional)</label>
+            <input type="file" id="supChartInput" accept="image/*" />
+          </div>
+        </div>
+        <div id="supChartPreviewWrap" style="display:none; align-items:center; gap:10px; margin-bottom:10px;">
+          <img id="supChartPreview" src="" alt="Vista previa cuadro" style="width:68px; height:68px; border-radius:8px; object-fit:cover; border:1px solid var(--border);" />
+          <button type="button" class="btn btn-danger btn-sm" id="btnRemoveSupChart">Quitar imagen</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <label class="checkbox-row" style="color:#fcd34d;">
+            <input type="checkbox" id="supFavorite" />
+            <span>★ Favorito (repetir si salió bien)</span>
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm">Guardar proveedor</button>
+        </div>
+      </form>
+      <div id="suppliersList"></div>
+    </div>
+  </div>
+
   <script>
     (function () {
       "use strict";
@@ -1475,6 +1581,7 @@
         base.comprasSocios = Array.isArray(raw.comprasSocios) ? raw.comprasSocios : [];
         base.movimientosCaja = Array.isArray(raw.movimientosCaja) ? raw.movimientosCaja : [];
         base.saldosPendientesManual = Array.isArray(raw.saldosPendientesManual) ? raw.saldosPendientesManual : [];
+        base.proveedores = Array.isArray(raw.proveedores) ? raw.proveedores : [];
         if (raw.liquidacionesParciales && typeof raw.liquidacionesParciales === "object") {
           base.liquidacionesParciales.brenda = round2(Number(raw.liquidacionesParciales.brenda) || 0);
           const s = raw.liquidacionesParciales.socios || {};
@@ -1914,6 +2021,8 @@
           document.getElementById("itemStatus").value = item.status === "Reservado" ? "Reservado" : "Disponible";
           document.getElementById("itemPublishedVinted").checked = Boolean(item.publishedVinted);
           currentPhotoDataUrl = item.photo || "";
+          currentItemSizeChartUrl = item.sizeChartPhoto || "";
+          populateSupplierSelect(item.supplierId || "");
         } else {
           title.textContent = "Añadir prenda";
           document.getElementById("itemId").value = "";
@@ -1928,9 +2037,12 @@
           document.getElementById("itemStatus").value = "Disponible";
           document.getElementById("itemPublishedVinted").checked = false;
           currentPhotoDataUrl = "";
+          currentItemSizeChartUrl = "";
+          populateSupplierSelect("");
         }
 
         updateItemPhotoPreview();
+        updateItemSizeChartPreview();
         modal.classList.add("open");
       }
 
@@ -1970,6 +2082,10 @@
         const status = document.getElementById("itemStatus").value;
         const publishedVinted = document.getElementById("itemPublishedVinted").checked;
         const photoToSave = currentPhotoDataUrl || generateThumbForProduct(name, cat);
+        const supSelEl = document.getElementById("itemSupplierSelect");
+        const supplierId = supSelEl ? supSelEl.value : "";
+        const supObj = supplierId ? getSupplierById(supplierId) : null;
+        const supplierName = supObj ? supObj.name : "";
 
         if (status === "Vendido") {
           if (id) {
@@ -2023,6 +2139,9 @@
               manager: manager,
               status: normalizedStatus,
               publishedVinted: publishedVinted,
+              supplierId: supplierId,
+              supplierName: supplierName,
+              sizeChartPhoto: currentItemSizeChartUrl || "",
               photo: photoToSave,
               sold: false
             });
@@ -2041,6 +2160,9 @@
             manager: manager,
             status: normalizedStatus,
             publishedVinted: publishedVinted,
+            supplierId: supplierId,
+            supplierName: supplierName,
+            sizeChartPhoto: currentItemSizeChartUrl || "",
             photo: photoToSave,
             sold: false
           });
@@ -2378,6 +2500,8 @@
               html += '  <div class="stock-actions">';
               html += '    <button type="button" class="btn btn-primary btn-sm" data-action="sell" data-id="' + item.id + '">Marcar Vendido</button>';
               html += '    <button type="button" class="btn ' + (itemStatus === "Reservado" ? "btn-amber" : "") + ' btn-sm" data-action="toggle-reserved" data-id="' + item.id + '">' + (itemStatus === "Reservado" ? "Quitar reservado" : "Reservar") + '</button>';
+              const chartInfo = getItemSizeChart(item);
+              html += '    <button type="button" class="btn btn-purple btn-sm" data-action="quick-replies" data-id="' + item.id + '">Respuestas' + (chartInfo.photo ? " · Medidas" : "") + '</button>';
               html += '    <button type="button" class="btn btn-sm" data-action="edit" data-id="' + item.id + '">Editar</button>';
               html += '    <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="' + item.id + '">Eliminar</button>';
               html += '  </div>';
@@ -2478,6 +2602,8 @@
 
             if (action === "sell") {
               openSaleModal(item);
+            } else if (action === "quick-replies") {
+              openQuickRepliesModal(item);
             } else if (action === "toggle-vinted") {
               state.prendas = state.prendas.map(function (p) {
                 return p.id === id ? Object.assign({}, p, { publishedVinted: !p.publishedVinted }) : p;
@@ -4385,6 +4511,296 @@
           showToast("Movimiento de caja guardado");
         });
       }
+
+
+      /* ======================================================================
+         PROVEEDORES ILIMITADOS, CUADRO DE MEDIDAS POR PRENDA Y RESPUESTAS
+         ====================================================================== */
+      let currentItemSizeChartUrl = "";
+      let currentSupplierChartUrl = "";
+      let activeQrItemId = null;
+
+      function ensureSuppliersState() {
+        if (!Array.isArray(state.proveedores)) state.proveedores = [];
+      }
+
+      function getSupplierById(id) {
+        ensureSuppliersState();
+        return state.proveedores.find(function (s) { return s.id === id; }) || null;
+      }
+
+      function getItemSizeChart(item) {
+        if (!item) return { photo: "", source: "" };
+        if (item.sizeChartPhoto) {
+          return { photo: item.sizeChartPhoto, source: "Imagen propia de la prenda" };
+        }
+        const sup = item.supplierId ? getSupplierById(item.supplierId) : null;
+        if (sup && sup.sizeChartPhoto) {
+          return { photo: sup.sizeChartPhoto, source: "Proveedor: " + sup.name };
+        }
+        return { photo: "", source: item.supplierName ? ("Proveedor: " + item.supplierName) : "Sin cuadro" };
+      }
+
+      function populateSupplierSelect(selectedId) {
+        ensureSuppliersState();
+        const sel = document.getElementById("itemSupplierSelect");
+        if (!sel) return;
+        const sorted = state.proveedores.slice().sort(function (a, b) {
+          if (Boolean(b.favorite) !== Boolean(a.favorite)) return b.favorite ? 1 : -1;
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        });
+        let html = '<option value="">Sin proveedor enlazado</option>';
+        sorted.forEach(function (s) {
+          const star = s.favorite ? "★ " : "";
+          const chartTag = s.sizeChartPhoto ? " [con cuadro]" : "";
+          html += '<option value="' + escapeHtml(s.id) + '"' + (selectedId === s.id ? " selected" : "") + '>' + escapeHtml(star + s.name + chartTag) + '</option>';
+        });
+        sel.innerHTML = html;
+      }
+
+      function updateItemSizeChartPreview() {
+        const wrap = document.getElementById("itemSizeChartPreviewWrap");
+        const img = document.getElementById("itemSizeChartPreview");
+        if (!wrap || !img) return;
+        if (currentItemSizeChartUrl) {
+          img.src = currentItemSizeChartUrl;
+          wrap.style.display = "flex";
+        } else {
+          img.src = "";
+          wrap.style.display = "none";
+        }
+      }
+
+      function openSuppliersModal() {
+        currentSupplierChartUrl = "";
+        const inp = document.getElementById("supChartInput");
+        if (inp) inp.value = "";
+        const wrap = document.getElementById("supChartPreviewWrap");
+        if (wrap) wrap.style.display = "none";
+        document.getElementById("supName").value = "";
+        document.getElementById("supNote").value = "";
+        document.getElementById("supFavorite").checked = false;
+        renderSuppliersList();
+        document.getElementById("suppliersModal").classList.add("open");
+      }
+
+      function renderSuppliersList() {
+        ensureSuppliersState();
+        const box = document.getElementById("suppliersList");
+        if (!box) return;
+        if (state.proveedores.length === 0) {
+          box.innerHTML = '<div class="empty-state">Aún no has guardado proveedores. Crea uno arriba para reutilizarlo cuando repitas lote.</div>';
+          return;
+        }
+        const sorted = state.proveedores.slice().sort(function (a, b) {
+          if (Boolean(b.favorite) !== Boolean(a.favorite)) return b.favorite ? 1 : -1;
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        });
+        let html = '<div class="grid-2">';
+        sorted.forEach(function (s) {
+          html += '<div class="card-dark">';
+          html += '  <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">';
+          html += '    <div style="display:flex; gap:10px; align-items:flex-start;">';
+          if (s.sizeChartPhoto) {
+            html += '    <img src="' + escapeHtml(s.sizeChartPhoto) + '" alt="" style="width:58px;height:58px;border-radius:8px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />';
+          }
+          html += '      <div>';
+          html += '        <div style="font-weight:800; color:#fff;">' + (s.favorite ? '<span style="color:#fcd34d;">★</span> ' : '') + escapeHtml(s.name) + '</div>';
+          html += '        <div style="font-size:0.75rem; color:var(--text-muted);">' + escapeHtml(s.note || "Sin nota") + '</div>';
+          html += '      </div>';
+          html += '    </div>';
+          html += '    <div style="display:flex; gap:5px; flex-wrap:wrap;">';
+          html += '      <button type="button" class="btn btn-sm" data-sup-fav="' + escapeHtml(s.id) + '">' + (s.favorite ? "Quitar ★" : "★") + '</button>';
+          html += '      <button type="button" class="btn btn-danger btn-sm" data-sup-del="' + escapeHtml(s.id) + '">✕</button>';
+          html += '    </div>';
+          html += '  </div>';
+          html += '</div>';
+        });
+        html += '</div>';
+        box.innerHTML = html;
+
+        box.querySelectorAll("[data-sup-fav]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-sup-fav");
+            state.proveedores = state.proveedores.map(function (s) {
+              return s.id === id ? Object.assign({}, s, { favorite: !s.favorite }) : s;
+            });
+            saveState();
+            renderSuppliersList();
+            populateSupplierSelect(document.getElementById("itemSupplierSelect").value);
+          });
+        });
+
+        box.querySelectorAll("[data-sup-del]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-sup-del");
+            state.proveedores = state.proveedores.filter(function (s) { return s.id !== id; });
+            saveState();
+            renderSuppliersList();
+            populateSupplierSelect(document.getElementById("itemSupplierSelect").value);
+          });
+        });
+      }
+
+      function openQuickRepliesModal(item) {
+        if (!item) return;
+        activeQrItemId = item.id;
+        const cleanDesc = cleanProductDescription(item.name, item.category);
+        const chartInfo = getItemSizeChart(item);
+
+        document.getElementById("qrTitle").textContent = "Respuestas rápidas";
+        document.getElementById("qrItemMeta").innerHTML =
+          '<strong style="color:#fff;">' + escapeHtml(cleanDesc) + '</strong> · Talla <strong>' + escapeHtml(normalizeSize(item.size)) + '</strong> · Objetivo: <strong style="color:#6ee7b7;">' + formatEur(item.targetPrice) + '</strong> · Mín: <strong style="color:#fcd34d;">' + formatEur(item.minPrice) + '</strong>' +
+          '<div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">' + escapeHtml(chartInfo.source) + '</div>';
+
+        const chartBox = document.getElementById("qrSizeChartBox");
+        let cHtml = '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">';
+        cHtml += '  <strong style="font-size:0.82rem; color:#93c5fd;">Cuadro de medidas del producto</strong>';
+        cHtml += '  <label class="btn btn-sm" style="margin:0; cursor:pointer;">Subir / cambiar imagen de medidas<input type="file" id="qrUploadChartInput" accept="image/*" style="display:none;" /></label>';
+        cHtml += '</div>';
+        if (chartInfo.photo) {
+          cHtml += '<img class="sizechart-preview-img" src="' + escapeHtml(chartInfo.photo) + '" alt="Cuadro de medidas" />';
+          cHtml += '<div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">';
+          cHtml += '  <a class="btn btn-sm" download="medidas-' + escapeHtml(item.id) + '.jpg" href="' + escapeHtml(chartInfo.photo) + '">Descargar imagen</a>';
+          if (item.sizeChartPhoto) {
+            cHtml += '<button type="button" class="btn btn-danger btn-sm" id="btnQrClearOwnChart">Quitar imagen propia</button>';
+          }
+          cHtml += '</div>';
+        } else {
+          cHtml += '<div style="font-size:0.78rem; color:var(--text-dim);">No hay imagen de medidas enlazada aún. Súbela aquí o al editar la prenda.</div>';
+        }
+        chartBox.innerHTML = cHtml;
+
+        const upInp = document.getElementById("qrUploadChartInput");
+        if (upInp) {
+          upInp.addEventListener("change", function (ev) {
+            const f = ev.target.files && ev.target.files[0];
+            if (!f) return;
+            compressImageFile(f, function (dataUrl) {
+              state.prendas = state.prendas.map(function (p) {
+                return p.id === item.id ? Object.assign({}, p, { sizeChartPhoto: dataUrl }) : p;
+              });
+              saveState();
+              const updated = state.prendas.find(function (p) { return p.id === item.id; });
+              openQuickRepliesModal(updated);
+              render();
+              showToast("Imagen de medidas enlazada a la prenda");
+            });
+          });
+        }
+
+        const clearOwnBtn = document.getElementById("btnQrClearOwnChart");
+        if (clearOwnBtn) {
+          clearOwnBtn.addEventListener("click", function () {
+            state.prendas = state.prendas.map(function (p) {
+              return p.id === item.id ? Object.assign({}, p, { sizeChartPhoto: "" }) : p;
+            });
+            saveState();
+            const updated = state.prendas.find(function (p) { return p.id === item.id; });
+            openQuickRepliesModal(updated);
+            render();
+            showToast("Imagen propia eliminada");
+          });
+        }
+
+        const templates = [
+          {
+            label: "Medidas / cuadro",
+            text: "Hola, la " + cleanDesc + " es talla " + normalizeSize(item.size) + ". Te adjunto/paso el cuadro de medidas del proveedor para que veas la equivalencia exacta."
+          },
+          {
+            label: "Oferta / mínimo",
+            text: "Gracias por la oferta, la tengo en " + formatEur(item.targetPrice) + ". El mínimo al que puedo dejarla es " + formatEur(item.minPrice) + "."
+          },
+          {
+            label: "Disponibilidad",
+            text: "Sí, sigue disponible en talla " + normalizeSize(item.size) + " lista para enviar. Si te cuadra, te la reservo."
+          }
+        ];
+
+        let rHtml = "";
+        templates.forEach(function (t, i) {
+          rHtml += '<div class="reply-card">';
+          rHtml += '  <div class="reply-card-head"><strong style="font-size:0.8rem; color:#6ee7b7;">' + escapeHtml(t.label) + '</strong><button type="button" class="btn btn-primary btn-sm" data-copy-qr="' + i + '">Copiar</button></div>';
+          rHtml += '  <div class="reply-text">' + escapeHtml(t.text) + '</div>';
+          rHtml += '</div>';
+        });
+        const listEl = document.getElementById("qrRepliesList");
+        listEl.innerHTML = rHtml;
+        listEl.querySelectorAll("[data-copy-qr]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const idx = parseInt(btn.getAttribute("data-copy-qr"), 10);
+            const txt = templates[idx] ? templates[idx].text : "";
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(function () { showToast("Respuesta copiada"); }).catch(function () { fallbackCopyText(txt); });
+            } else {
+              fallbackCopyText(txt);
+            }
+          });
+        });
+
+        document.getElementById("quickRepliesModal").classList.add("open");
+      }
+
+      document.getElementById("btnCloseQrModal").addEventListener("click", function () {
+        document.getElementById("quickRepliesModal").classList.remove("open");
+      });
+      document.getElementById("btnCloseSuppliersModal").addEventListener("click", function () {
+        document.getElementById("suppliersModal").classList.remove("open");
+      });
+      document.getElementById("btnOpenSuppliersFromItem").addEventListener("click", openSuppliersModal);
+
+      document.getElementById("itemSizeChartInput").addEventListener("change", function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        compressImageFile(f, function (dataUrl) {
+          currentItemSizeChartUrl = dataUrl;
+          updateItemSizeChartPreview();
+        });
+      });
+
+      document.getElementById("btnRemoveItemSizeChart").addEventListener("click", function () {
+        currentItemSizeChartUrl = "";
+        document.getElementById("itemSizeChartInput").value = "";
+        updateItemSizeChartPreview();
+      });
+
+      document.getElementById("supChartInput").addEventListener("change", function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        compressImageFile(f, function (dataUrl) {
+          currentSupplierChartUrl = dataUrl;
+          const img = document.getElementById("supChartPreview");
+          const wrap = document.getElementById("supChartPreviewWrap");
+          if (img && wrap) { img.src = dataUrl; wrap.style.display = "flex"; }
+        });
+      });
+
+      document.getElementById("btnRemoveSupChart").addEventListener("click", function () {
+        currentSupplierChartUrl = "";
+        document.getElementById("supChartInput").value = "";
+        document.getElementById("supChartPreviewWrap").style.display = "none";
+      });
+
+      document.getElementById("supplierForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        ensureSuppliersState();
+        const name = document.getElementById("supName").value.trim();
+        if (!name) return;
+        const note = document.getElementById("supNote").value.trim();
+        const fav = document.getElementById("supFavorite").checked;
+        state.proveedores.unshift({
+          id: "sup_" + Date.now(),
+          name: name,
+          note: note,
+          favorite: fav,
+          sizeChartPhoto: currentSupplierChartUrl || ""
+        });
+        saveState();
+        openSuppliersModal();
+        populateSupplierSelect(state.proveedores[0].id);
+        showToast("Proveedor guardado");
+      });
 
       /* ======================================================================
          RENDER PRINCIPAL
