@@ -936,6 +936,7 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" class="btn btn-sm" id="btnOpenMediaLibrary">Biblioteca</button>
         <button type="button" class="btn btn-sm" id="btnExportJson">Exportar JSON</button>
         <button type="button" class="btn btn-sm" id="btnImportJson">Importar JSON</button>
         <input type="file" id="importFileInput" accept=".json,application/json" style="display:none" />
@@ -1511,7 +1512,10 @@
         </div>
         <div class="form-group card-dark">
           <label class="field-label" style="color:#6ee7b7;">Imagen de medidas para la futura venta</label>
-          <input type="file" id="olChartInput" accept="image/*" />
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="file" id="olChartInput" accept="image/*" style="flex:1; min-width:180px;" />
+            <button type="button" class="btn btn-sm" id="btnPickOlChartLib">Elegir de biblioteca</button>
+          </div>
           <div id="olChartPreviewWrap" style="display:none; align-items:center; gap:10px; margin-top:8px;">
             <img id="olChartPreview" src="" alt="Cuadro de medidas" style="width:68px; height:68px; border-radius:8px; object-fit:cover; border:1px solid var(--border);" />
             <button type="button" class="btn btn-danger btn-sm" id="btnRemoveOlChart">Quitar medidas</button>
@@ -1525,7 +1529,10 @@
         </div>
         <div class="form-group card-dark">
           <label class="field-label">Foto de la prenda (opcional)</label>
-          <input type="file" id="olPhotoInput" accept="image/*" />
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="file" id="olPhotoInput" accept="image/*" style="flex:1; min-width:180px;" />
+            <button type="button" class="btn btn-sm" id="btnPickOlPhotoLib">Elegir de biblioteca</button>
+          </div>
           <div id="olPhotoPreviewWrap" style="display:none; align-items:center; gap:10px; margin-top:8px;">
             <img id="olPhotoPreview" src="" alt="Foto prenda" style="width:68px; height:68px; border-radius:8px; object-fit:cover; border:1px solid var(--border);" />
             <button type="button" class="btn btn-danger btn-sm" id="btnRemoveOlPhoto">Quitar foto</button>
@@ -1536,6 +1543,44 @@
           <button type="submit" class="btn btn-primary">Guardar en pedido</button>
         </div>
       </form>
+    </div>
+  </div>
+
+
+  <!-- MODAL 9: BIBLIOTECA DE IMÁGENES -->
+  <div id="mediaLibraryModal" class="modal-backdrop">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <h2 class="modal-title" id="mediaLibraryTitle">Biblioteca de imágenes</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseMediaLibrary">Cerrar</button>
+      </div>
+      <form id="mediaLibraryForm" class="card-dark" style="margin-bottom:14px;">
+        <div class="grid-3">
+          <div class="form-group">
+            <label class="field-label">Nombre de la imagen *</label>
+            <input type="text" id="mlName" required placeholder="Ej. Medidas chándal infantil 10/22" />
+          </div>
+          <div class="form-group">
+            <label class="field-label">Tipo</label>
+            <select id="mlType">
+              <option value="medidas">Cuadro de medidas</option>
+              <option value="prenda">Foto de prenda</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="field-label">Archivo de imagen *</label>
+            <input type="file" id="mlFileInput" accept="image/*" required />
+          </div>
+        </div>
+        <div id="mlPreviewWrap" style="display:none; align-items:center; gap:10px; margin-bottom:10px;">
+          <img id="mlPreviewImg" src="" alt="Vista previa" style="width:68px; height:68px; border-radius:8px; object-fit:cover; border:1px solid var(--border);" />
+          <span style="font-size:0.78rem; color:#6ee7b7;">Lista para guardar en la biblioteca</span>
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary btn-sm">Guardar en biblioteca</button>
+        </div>
+      </form>
+      <div id="mediaLibraryGrid"></div>
     </div>
   </div>
 
@@ -1649,6 +1694,7 @@
         base.movimientosCaja = Array.isArray(raw.movimientosCaja) ? raw.movimientosCaja : [];
         base.saldosPendientesManual = Array.isArray(raw.saldosPendientesManual) ? raw.saldosPendientesManual : [];
         base.proveedores = Array.isArray(raw.proveedores) ? raw.proveedores : [];
+        base.catalogoImagenes = Array.isArray(raw.catalogoImagenes) ? raw.catalogoImagenes : [];
         if (raw.liquidacionesParciales && typeof raw.liquidacionesParciales === "object") {
           base.liquidacionesParciales.brenda = round2(Number(raw.liquidacionesParciales.brenda) || 0);
           const s = raw.liquidacionesParciales.socios || {};
@@ -2028,7 +2074,9 @@
         reader.onload = function (ev) {
           try {
             state = sanitizeState(JSON.parse(ev.target.result));
-            saveState();
+            if (editingOrderLine.chart) addImageToLibrary("Medidas " + line.name, "medidas", editingOrderLine.chart);
+        if (editingOrderLine.photo) addImageToLibrary(line.name, "prenda", editingOrderLine.photo);
+        saveState();
             render();
             showToast("Datos importados correctamente");
           } catch (err) {
@@ -5021,6 +5069,137 @@
         document.getElementById("orderLineModal").classList.remove("open");
         render();
         showToast("Prenda del pedido actualizada");
+      });
+
+
+      let mlTempDataUrl = "";
+      let mlPickTarget = null; // "olChart" | "olPhoto" | "itemChart" | "itemPhoto" | "supChart" | null
+
+      function ensureMediaLibraryState() {
+        if (!Array.isArray(state.catalogoImagenes)) state.catalogoImagenes = [];
+      }
+
+      function addImageToLibrary(name, kind, dataUrl) {
+        if (!dataUrl) return;
+        ensureMediaLibraryState();
+        const exists = state.catalogoImagenes.some(function (img) { return img.dataUrl === dataUrl; });
+        if (exists) return;
+        state.catalogoImagenes.unshift({
+          id: "ml_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+          name: (name || (kind === "medidas" ? "Cuadro de medidas" : "Foto de prenda")).trim(),
+          kind: kind === "prenda" ? "prenda" : "medidas",
+          dataUrl: dataUrl
+        });
+      }
+
+      function openMediaLibraryModal(pickTarget) {
+        ensureMediaLibraryState();
+        mlPickTarget = pickTarget || null;
+        mlTempDataUrl = "";
+        document.getElementById("mlName").value = "";
+        document.getElementById("mlType").value = (pickTarget === "olPhoto" || pickTarget === "itemPhoto") ? "prenda" : "medidas";
+        document.getElementById("mlFileInput").value = "";
+        document.getElementById("mlPreviewWrap").style.display = "none";
+        document.getElementById("mediaLibraryTitle").textContent = mlPickTarget
+          ? "Elegir imagen de la biblioteca"
+          : "Biblioteca de imágenes";
+        renderMediaLibraryGrid();
+        document.getElementById("mediaLibraryModal").classList.add("open");
+      }
+
+      function renderMediaLibraryGrid() {
+        ensureMediaLibraryState();
+        const box = document.getElementById("mediaLibraryGrid");
+        if (!box) return;
+        if (state.catalogoImagenes.length === 0) {
+          box.innerHTML = '<div class="empty-state">Tu biblioteca está vacía. Sube una imagen arriba o guarda las que uses en pedidos/prendas.</div>';
+          return;
+        }
+        let html = '<div class="grid-3">';
+        state.catalogoImagenes.forEach(function (entry) {
+          html += '<div class="card-dark">';
+          html += '  <img src="' + escapeHtml(entry.dataUrl) + '" alt="' + escapeHtml(entry.name) + '" style="width:100%; height:120px; object-fit:contain; border-radius:8px; background:var(--bg-input); border:1px solid var(--border); margin-bottom:8px;" />';
+          html += '  <div class="badges-row"><span class="badge ' + (entry.kind === "medidas" ? "badge-emerald" : "badge-blue") + '">' + (entry.kind === "medidas" ? "Medidas" : "Prenda") + '</span></div>';
+          html += '  <div style="font-weight:800; font-size:0.84rem; color:#fff; margin-bottom:8px;">' + escapeHtml(entry.name) + '</div>';
+          html += '  <div style="display:flex; gap:6px; flex-wrap:wrap;">';
+          if (mlPickTarget) {
+            html += '  <button type="button" class="btn btn-primary btn-sm" data-ml-use="' + escapeHtml(entry.id) + '">Usar esta</button>';
+          }
+          html += '    <button type="button" class="btn btn-danger btn-sm" data-ml-del="' + escapeHtml(entry.id) + '">Eliminar</button>';
+          html += '  </div>';
+          html += '</div>';
+        });
+        html += '</div>';
+        box.innerHTML = html;
+
+        box.querySelectorAll("[data-ml-use]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-ml-use");
+            const entry = state.catalogoImagenes.find(function (x) { return x.id === id; });
+            if (!entry) return;
+            if (mlPickTarget === "olChart") {
+              editingOrderLine.chart = entry.dataUrl;
+              document.getElementById("olChartPreview").src = entry.dataUrl;
+              document.getElementById("olChartPreviewWrap").style.display = "flex";
+            } else if (mlPickTarget === "olPhoto") {
+              editingOrderLine.photo = entry.dataUrl;
+              document.getElementById("olPhotoPreview").src = entry.dataUrl;
+              document.getElementById("olPhotoPreviewWrap").style.display = "flex";
+            }
+            document.getElementById("mediaLibraryModal").classList.remove("open");
+            showToast("Imagen seleccionada de la biblioteca");
+          });
+        });
+
+        box.querySelectorAll("[data-ml-del]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-ml-del");
+            state.catalogoImagenes = state.catalogoImagenes.filter(function (x) { return x.id !== id; });
+            saveState();
+            renderMediaLibraryGrid();
+          });
+        });
+      }
+
+      document.getElementById("btnOpenMediaLibrary").addEventListener("click", function () {
+        openMediaLibraryModal(null);
+      });
+      document.getElementById("btnCloseMediaLibrary").addEventListener("click", function () {
+        document.getElementById("mediaLibraryModal").classList.remove("open");
+      });
+      document.getElementById("btnPickOlChartLib").addEventListener("click", function () {
+        openMediaLibraryModal("olChart");
+      });
+      document.getElementById("btnPickOlPhotoLib").addEventListener("click", function () {
+        openMediaLibraryModal("olPhoto");
+      });
+
+      document.getElementById("mlFileInput").addEventListener("change", function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        compressImageFile(f, function (dataUrl) {
+          mlTempDataUrl = dataUrl;
+          document.getElementById("mlPreviewImg").src = dataUrl;
+          document.getElementById("mlPreviewWrap").style.display = "flex";
+        });
+      });
+
+      document.getElementById("mediaLibraryForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!mlTempDataUrl) {
+          showToast("Selecciona una imagen primero", true);
+          return;
+        }
+        const name = document.getElementById("mlName").value.trim();
+        const kind = document.getElementById("mlType").value;
+        addImageToLibrary(name, kind, mlTempDataUrl);
+        saveState();
+        mlTempDataUrl = "";
+        document.getElementById("mlName").value = "";
+        document.getElementById("mlFileInput").value = "";
+        document.getElementById("mlPreviewWrap").style.display = "none";
+        renderMediaLibraryGrid();
+        showToast("Imagen guardada en la biblioteca");
       });
 
       /* ======================================================================
