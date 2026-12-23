@@ -973,8 +973,11 @@
         <input type="hidden" id="itemId" />
 
         <div class="form-group">
-          <label class="field-label">Foto de la prenda (cámara o galería)</label>
-          <input type="file" id="itemPhotoInput" accept="image/*" />
+          <label class="field-label">Foto de la prenda (cámara o galería o biblioteca)</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="file" id="itemPhotoInput" accept="image/*" style="flex:1; min-width:180px;" />
+            <button type="button" class="btn btn-sm" id="btnPickItemPhotoLib">Elegir de biblioteca</button>
+          </div>
           <div id="itemPhotoPreviewWrap" style="margin-top:8px; display:none; align-items:center; gap:10px;">
             <img id="itemPhotoPreview" src="" alt="Vista previa" style="width:66px; height:66px; border-radius:10px; object-fit:cover; border:1px solid var(--border);" />
             <button type="button" class="btn btn-danger btn-sm" id="btnRemovePhoto">Quitar foto</button>
@@ -1069,7 +1072,10 @@
           <select id="itemSupplierSelect"></select>
           <div style="margin-top:10px;">
             <label class="field-label" style="color:#6ee7b7;">Imagen de medidas de ESTA prenda (opcional, prioridad máxima)</label>
-            <input type="file" id="itemSizeChartInput" accept="image/*" />
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="itemSizeChartInput" accept="image/*" style="flex:1; min-width:180px;" />
+              <button type="button" class="btn btn-sm" id="btnPickItemChartLib">Elegir de biblioteca</button>
+            </div>
             <div id="itemSizeChartPreviewWrap" style="margin-top:8px; display:none; align-items:center; gap:10px;">
               <img id="itemSizeChartPreview" src="" alt="Cuadro de medidas" style="width:74px; height:74px; border-radius:10px; object-fit:cover; border:1px solid var(--border); background:var(--bg-input);" />
               <button type="button" class="btn btn-danger btn-sm" id="btnRemoveItemSizeChart">Quitar medidas</button>
@@ -4869,7 +4875,10 @@
         const chartBox = document.getElementById("qrSizeChartBox");
         let cHtml = '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">';
         cHtml += '  <strong style="font-size:0.82rem; color:#93c5fd;">Cuadro de medidas del producto</strong>';
-        cHtml += '  <label class="btn btn-sm" style="margin:0; cursor:pointer;">Subir / cambiar imagen de medidas<input type="file" id="qrUploadChartInput" accept="image/*" style="display:none;" /></label>';
+        cHtml += '  <div style="display:flex; gap:6px; flex-wrap:wrap;">';
+        cHtml += '    <button type="button" class="btn btn-sm" id="btnPickQrChartLib">Elegir de biblioteca</button>';
+        cHtml += '    <label class="btn btn-sm" style="margin:0; cursor:pointer;">Subir / cambiar<input type="file" id="qrUploadChartInput" accept="image/*" style="display:none;" /></label>';
+        cHtml += '  </div>';
         cHtml += '</div>';
         if (chartInfo.photo) {
           cHtml += '<img class="sizechart-preview-img" src="' + escapeHtml(chartInfo.photo) + '" alt="Cuadro de medidas" />';
@@ -4884,6 +4893,12 @@
         }
         chartBox.innerHTML = cHtml;
 
+        const pickQrLibBtn = document.getElementById("btnPickQrChartLib");
+        if (pickQrLibBtn) {
+          pickQrLibBtn.addEventListener("click", function () {
+            openMediaLibraryModal("qrChart");
+          });
+        }
         const upInp = document.getElementById("qrUploadChartInput");
         if (upInp) {
           upInp.addEventListener("change", function (ev) {
@@ -5229,6 +5244,14 @@
               const img = document.getElementById("supChartPreview");
               const wrap = document.getElementById("supChartPreviewWrap");
               if (img && wrap) { img.src = entry.dataUrl; wrap.style.display = "flex"; }
+            } else if (mlPickTarget === "qrChart" && activeQrItemId) {
+              state.prendas = state.prendas.map(function (p) {
+                return p.id === activeQrItemId ? Object.assign({}, p, { sizeChartPhoto: entry.dataUrl }) : p;
+              });
+              saveState();
+              render();
+              const updated = state.prendas.find(function (p) { return p.id === activeQrItemId; });
+              if (updated) openQuickRepliesModal(updated);
             }
             document.getElementById("mediaLibraryModal").classList.remove("open");
             showToast("Imagen seleccionada de la biblioteca");
@@ -5256,6 +5279,12 @@
       });
       document.getElementById("btnPickOlPhotoLib").addEventListener("click", function () {
         openMediaLibraryModal("olPhoto");
+      });
+      document.getElementById("btnPickItemPhotoLib").addEventListener("click", function () {
+        openMediaLibraryModal("itemPhoto");
+      });
+      document.getElementById("btnPickItemChartLib").addEventListener("click", function () {
+        openMediaLibraryModal("itemChart");
       });
 
       document.getElementById("mlFileInput").addEventListener("change", function (e) {
@@ -5316,25 +5345,29 @@
         const cat = String(category || "").trim();
         const sz = normalizeSize(size || "");
         const lower = String(name || "").toLowerCase();
-        if (cat === "Calcetines" || lower.indexOf("calcet") !== -1 || lower.indexOf("sock") !== -1) {
+
+        // 1) Respetar primero la categoría explícita del baremo
+        if (cat === "Calcetines") return "Calcetines";
+        if (cat === "Conjunto Training") return "Conjunto Training";
+        if (cat === "Chandal infantil" || cat === "Chandal niño") return "Chandal infantil";
+        if (cat === "Chandal adulto") return "Chandal adulto";
+        if (cat === "Chaqueta Training") return "Chaqueta Training";
+        if (cat === "Camiseta Training") return "Camiseta Training";
+        if (cat === "Camiseta NBA") return "Camiseta NBA";
+        if (cat === "Camiseta futbol" || cat === "Camisetas") return "Camiseta futbol";
+
+        // 2) Fallback para categorías heredadas o nombres antiguos
+        if (lower.indexOf("calcet") !== -1 || lower.indexOf("sock") !== -1) {
           return "Calcetines";
-        }
-        if (lower.indexOf("conjunto") !== -1 || cat === "Conjunto Training") {
-          return "Conjunto Training";
-        }
-        if (cat === "Chandal infantil" || cat === "Chandal niño") {
-          return "Chandal infantil";
-        }
-        if (cat === "Chandal adulto") {
-          return "Chandal adulto";
         }
         if (cat === "Chandal" || cat === "Chándales / Conjuntos" || lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1) {
           const isKids = KIDS_SIZES.indexOf(sz) !== -1 || lower.indexOf("niño") !== -1 || lower.indexOf("nino") !== -1 || lower.indexOf("infantil") !== -1;
           return isKids ? "Chandal infantil" : "Chandal adulto";
         }
-        if (cat === "Chaqueta Training" || lower.indexOf("chaqueta training") !== -1) return "Chaqueta Training";
-        if (cat === "Camiseta futbol" || cat === "Camisetas") return "Camiseta futbol";
-        if (cat === "Camisetas NBA") return "Camiseta NBA";
+        if (lower.indexOf("conjunto") !== -1) {
+          return "Conjunto Training";
+        }
+        if (lower.indexOf("chaqueta training") !== -1) return "Chaqueta Training";
         if (state.patronesPrecio && state.patronesPrecio[cat]) return cat;
         if (DEFAULT_PRICE_PATTERNS[cat]) return cat;
         return "Camiseta futbol";
@@ -5516,7 +5549,7 @@
           if (lower.indexOf("arsena azul") !== -1) {
             nextName = String(p.name).replace(/arsena/i, "Arsenal");
           }
-          if (lower.indexOf("conjunto") !== -1 && nextCat === "Chandal") {
+          if (lower.indexOf("conjunto") !== -1 && nextCat === "Chandal" && KIDS_SIZES.indexOf(normalizeSize(p.size)) === -1) {
             nextCat = "Conjunto Training";
           }
           const pat = getPricePatternForItem(nextCat, p.size, nextName);
@@ -5625,7 +5658,10 @@
       fetch(RTDB_URL)
         .then(function (res) { return res.ok ? res.json() : null; })
         .then(function (remoteData) {
-          if (remoteData && typeof remoteData === "object") {
+          const localData = readLocalState();
+          if (localData && localData.patronesAplicadosV82) {
+            pushCurrentState();
+          } else if (remoteData && typeof remoteData === "object") {
             writeLocalAndRefresh(remoteData);
           } else {
             pushCurrentState();
