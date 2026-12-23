@@ -1061,6 +1061,9 @@
               <option value="Reservado">Reservado</option>
               <option value="Vendido">Vendido</option>
             </select>
+            <div id="itemReservedForWrap" style="display:none; margin-top:6px;">
+              <input type="text" id="itemReservedFor" placeholder="Reservado para..." />
+            </div>
           </div>
         </div>
 
@@ -2211,6 +2214,8 @@
           document.getElementById("itemMinPrice").value = item.minPrice != null ? item.minPrice : "";
           document.getElementById("itemManager").value = item.manager || "Trasmallo";
           document.getElementById("itemStatus").value = item.status === "Reservado" ? "Reservado" : "Disponible";
+          document.getElementById("itemReservedFor").value = item.reservedFor || "";
+          document.getElementById("itemReservedForWrap").style.display = (item.status === "Reservado") ? "block" : "none";
           document.getElementById("itemPublishedVinted").checked = Boolean(item.publishedVinted);
           currentPhotoDataUrl = item.photo || "";
           currentItemSizeChartUrl = item.sizeChartPhoto || "";
@@ -2228,6 +2233,8 @@
           document.getElementById("itemMinPrice").value = initPat.min.toFixed(2);
           document.getElementById("itemManager").value = "Trasmallo";
           document.getElementById("itemStatus").value = "Disponible";
+          document.getElementById("itemReservedFor").value = "";
+          document.getElementById("itemReservedForWrap").style.display = "none";
           document.getElementById("itemPublishedVinted").checked = false;
           currentPhotoDataUrl = "";
           currentItemSizeChartUrl = "";
@@ -2259,6 +2266,11 @@
         currentPhotoDataUrl = "";
         document.getElementById("itemPhotoInput").value = "";
         updateItemPhotoPreview();
+      });
+
+      document.getElementById("itemStatus").addEventListener("change", function (e) {
+        var wrap = document.getElementById("itemReservedForWrap");
+        if (wrap) wrap.style.display = e.target.value === "Reservado" ? "block" : "none";
       });
 
       document.getElementById("itemForm").addEventListener("submit", function (e) {
@@ -2331,6 +2343,7 @@
               minPrice: minPrice,
               manager: manager,
               status: normalizedStatus,
+              reservedFor: normalizedStatus === "Reservado" ? (document.getElementById("itemReservedFor").value || "").trim() : "",
               publishedVinted: publishedVinted,
               supplierId: supplierId,
               supplierName: supplierName,
@@ -2669,7 +2682,8 @@
             html += '        <div class="badges-row">';
             html += '          <span class="badge">' + escapeHtml(item.category) + '</span>';
             if (!clientMode) {
-              html += '        <span class="badge ' + (itemStatus === "Reservado" ? "badge-amber" : "badge-emerald") + '">' + escapeHtml(itemStatus) + '</span>';
+              var resLabel = itemStatus === "Reservado" ? ("Reservado" + (item.reservedFor ? ": " + item.reservedFor : "")) : itemStatus;
+              html += '        <span class="badge ' + (itemStatus === "Reservado" ? "badge-amber" : "badge-emerald") + '">' + escapeHtml(resLabel) + '</span>';
               html += '        <span class="badge ' + (isTrasmallo ? "badge-purple" : "badge-blue") + '">' + escapeHtml(item.manager) + '</span>';
               html += '        <button type="button" class="badge vinted-pill-btn ' + (isVinted ? "badge-blue" : "") + '" data-action="toggle-vinted" data-id="' + item.id + '">' + (isVinted ? "✓ Publicada en Vinted" : "Publicada en Vinted") + '</button>';
             } else if (itemStatus === "Reservado") {
@@ -3535,8 +3549,8 @@
                 html += '  </div>';
                 html += '  <div style="display:flex; align-items:center; gap:8px;">';
                 html += '    <span class="tabular" style="color:#6ee7b7; font-weight:800; white-space:nowrap;">' + formatEur(unitCostShown) + '/ud</span>';
+                html += '  <button type="button" class="btn ' + (it.reserved ? "btn-amber" : "") + ' btn-sm" data-toggle-ord-res="' + escapeHtml(ord.id) + '" data-line-idx="' + itIdx + '">' + (it.reserved ? "Quitar reserva" : "Reservar") + '</button>';
                 if (!isReceived) {
-                  html += '  <button type="button" class="btn ' + (it.reserved ? "btn-amber" : "") + ' btn-sm" data-toggle-ord-res="' + escapeHtml(ord.id) + '" data-line-idx="' + itIdx + '">' + (it.reserved ? "Quitar reserva" : "Reservar") + '</button>';
                   html += '  <button type="button" class="btn btn-sm" data-edit-ord-line="' + escapeHtml(ord.id) + '" data-line-idx="' + itIdx + '">Editar prenda</button>';
                 }
                 html += '  </div>';
