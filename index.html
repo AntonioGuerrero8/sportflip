@@ -2653,6 +2653,9 @@
             html += '    <div class="stock-prices tabular">';
             html += '      <div class="price-target">' + formatEur(item.targetPrice) + '</div>';
             if (!clientMode) {
+              if (item.maxPrice != null && Number(item.maxPrice) > 0) {
+                html += '    <div style="font-size:0.72rem; color:#93c5fd; font-weight:700;">Máx: ' + formatEur(item.maxPrice) + '</div>';
+              }
               html += '    <div class="price-min">Mín: ' + formatEur(item.minPrice) + '</div>';
               html += '    <div class="price-cost">Coste real: ' + formatEur(item.cost) + '</div>';
             }
@@ -5380,11 +5383,33 @@
         }
       }
 
+      // Aplicar patrones de precios automáticamente una sola vez a las prendas que ya estaban en Stock
+      function applyPatternsToExistingStockOnce() {
+        if (state.patronesAplicadosV79) return;
+        let updated = 0;
+        state.prendas = state.prendas.map(function (p) {
+          if (p.sold || p.status === "Vendido") return p;
+          const pat = getPricePatternForItem(p.category, p.size, p.name);
+          updated++;
+          return Object.assign({}, p, {
+            targetPrice: pat.ideal,
+            minPrice: pat.min,
+            maxPrice: pat.max
+          });
+        });
+        state.patronesAplicadosV79 = true;
+        saveState();
+        if (updated > 0) {
+          showToast("Patrones aplicados a " + updated + " prendas del Stock actual");
+        }
+      }
+
       window.addEventListener("storage", function () {
         state = loadState();
         render();
       });
 
+      applyPatternsToExistingStockOnce();
       render();
     })();
   </script>
