@@ -936,6 +936,7 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" class="btn btn-sm" id="btnOpenPricePatterns">Precios</button>
         <button type="button" class="btn btn-sm" id="btnOpenMediaLibrary">Biblioteca</button>
         <button type="button" class="btn btn-sm" id="btnExportJson">Exportar JSON</button>
         <button type="button" class="btn btn-sm" id="btnImportJson">Importar JSON</button>
@@ -1584,6 +1585,28 @@
     </div>
   </div>
 
+
+  <!-- MODAL 10: PATRONES DE PRECIOS -->
+  <div id="pricePatternsModal" class="modal-backdrop">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <h2 class="modal-title">Patrones de precios de venta</h2>
+        <button type="button" class="btn btn-sm" id="btnClosePricePatterns">Cerrar</button>
+      </div>
+      <p style="font-size:0.82rem; color:var(--text-muted); margin-top:0; margin-bottom:12px;">
+        Define el precio <strong>máximo</strong>, <strong>ideal (objetivo)</strong> y <strong>mínimo</strong> fijo por categoría. Se aplicarán automáticamente al añadir prendas o pasar pedidos a Stock.
+      </p>
+      <div id="pricePatternsList"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:14px;">
+        <button type="button" class="btn btn-amber btn-sm" id="btnApplyPatternsToStock">Aplicar estos precios al Stock actual</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-sm" id="btnResetPatternsDefault">Restaurar por defecto</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnSavePricePatterns">Guardar patrones</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       "use strict";
@@ -1604,6 +1627,25 @@
         "Calcetines"
       ];
       const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Única", "10", "12", "14", "16", "18"];
+      const KIDS_SIZES = ["10", "12", "14", "16", "18"];
+      const DEFAULT_PRICE_PATTERNS = {
+        "Camiseta futbol":    { max: 25, ideal: 20, min: 15 },
+        "Conjunto Training":  { max: 25, ideal: 25, min: 20 },
+        "Chandal adulto":     { max: 45, ideal: 40, min: 35 },
+        "Chandal niño":       { max: 40, ideal: 35, min: 30 },
+        "Camiseta NBA":       { max: 25, ideal: 20, min: 17 },
+        "Camiseta Training":  { max: 20, ideal: 18, min: 12 },
+        "Calcetines":         { max: 10, ideal: 8,  min: 5 }
+      };
+      const PATTERN_LABELS = {
+        "Camiseta futbol":    "Camisetas fútbol",
+        "Conjunto Training":  "Conjunto (Training / equipación)",
+        "Chandal adulto":     "Chándal adulto training",
+        "Chandal niño":       "Chándal niño training (tallas 10-18)",
+        "Camiseta NBA":       "Camiseta NBA",
+        "Camiseta Training":  "Camiseta Training",
+        "Calcetines":         "Calcetines"
+      };
 
       function getEmptyState() {
         return {
@@ -1613,6 +1655,7 @@
           ventas: [],
           comprasSocios: [],
           movimientosCaja: [],
+          patronesPrecio: JSON.parse(JSON.stringify(DEFAULT_PRICE_PATTERNS)),
           /* Ajustes parciales registrados para socios/Brenda sin alterar la venta original */
           liquidacionesParciales: {
             brenda: 0,
@@ -1695,6 +1738,10 @@
         base.saldosPendientesManual = Array.isArray(raw.saldosPendientesManual) ? raw.saldosPendientesManual : [];
         base.proveedores = Array.isArray(raw.proveedores) ? raw.proveedores : [];
         base.catalogoImagenes = Array.isArray(raw.catalogoImagenes) ? raw.catalogoImagenes : [];
+        base.patronesPrecio = Object.assign(
+          JSON.parse(JSON.stringify(DEFAULT_PRICE_PATTERNS)),
+          (raw.patronesPrecio && typeof raw.patronesPrecio === "object") ? raw.patronesPrecio : {}
+        );
         if (raw.liquidacionesParciales && typeof raw.liquidacionesParciales === "object") {
           base.liquidacionesParciales.brenda = round2(Number(raw.liquidacionesParciales.brenda) || 0);
           const s = raw.liquidacionesParciales.socios || {};
@@ -2146,8 +2193,9 @@
           document.getElementById("itemSize").value = "M";
           document.getElementById("itemWeightGrams").value = "250";
           document.getElementById("itemCost").value = "";
-          document.getElementById("itemTargetPrice").value = "";
-          document.getElementById("itemMinPrice").value = "";
+          const initPat = getPricePatternForItem("Camiseta futbol", "M", "");
+          document.getElementById("itemTargetPrice").value = initPat.ideal.toFixed(2);
+          document.getElementById("itemMinPrice").value = initPat.min.toFixed(2);
           document.getElementById("itemManager").value = "Trasmallo";
           document.getElementById("itemStatus").value = "Disponible";
           document.getElementById("itemPublishedVinted").checked = false;
@@ -2983,8 +3031,9 @@
               baseUnitCost: round2(baseUnit),
               shipUnitCost: round2(shipUnit),
               cost: realCost,
-              targetPrice: round2(realCost * 1.85),
-              minPrice: round2(realCost * 1.35),
+              targetPrice: getPricePatternForItem(category, itemSize, cleanName).ideal,
+              minPrice: getPricePatternForItem(category, itemSize, cleanName).min,
+              maxPrice: getPricePatternForItem(category, itemSize, cleanName).max,
               manager: location || "Trasmallo",
               status: "Disponible",
               publishedVinted: false,
@@ -3657,8 +3706,9 @@
         if (addStock) {
           const size = normalizeSize(document.getElementById("purStockSize").value);
           const weightGrams = Math.max(0, round2(parseFloat(document.getElementById("purStockWeight").value) || 250));
-          const objPrice = round2(parseFloat(document.getElementById("purStockObj").value) || round2(amount * 1.85));
-          const minPrice = round2(parseFloat(document.getElementById("purStockMin").value) || round2(amount * 1.35));
+          const purPat = getPricePatternForItem(cat, size, concept);
+          const objPrice = round2(parseFloat(document.getElementById("purStockObj").value) || purPat.ideal);
+          const minPrice = round2(parseFloat(document.getElementById("purStockMin").value) || purPat.min);
           const loc = document.getElementById("purStockLoc").value;
 
           state.prendas.unshift({
@@ -5201,6 +5251,119 @@
         renderMediaLibraryGrid();
         showToast("Imagen guardada en la biblioteca");
       });
+
+
+      function getPatternKeyForItem(category, size, name) {
+        const cat = String(category || "").trim();
+        const sz = normalizeSize(size || "");
+        const lower = String(name || "").toLowerCase();
+        if (cat === "Chandal" || cat === "Chándales / Conjuntos" || lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1) {
+          const isKids = KIDS_SIZES.indexOf(sz) !== -1 || lower.indexOf("niño") !== -1 || lower.indexOf("nino") !== -1 || lower.indexOf("infantil") !== -1;
+          return isKids ? "Chandal niño" : "Chandal adulto";
+        }
+        if (cat === "Camisetas fútbol") return "Camiseta futbol";
+        if (cat === "Camisetas NBA") return "Camiseta NBA";
+        if (state.patronesPrecio && state.patronesPrecio[cat]) return cat;
+        if (DEFAULT_PRICE_PATTERNS[cat]) return cat;
+        return "Camiseta futbol";
+      }
+
+      function getPricePatternForItem(category, size, name) {
+        const key = getPatternKeyForItem(category, size, name);
+        const map = (state.patronesPrecio && typeof state.patronesPrecio === "object") ? state.patronesPrecio : DEFAULT_PRICE_PATTERNS;
+        const p = map[key] || DEFAULT_PRICE_PATTERNS[key] || { max: 25, ideal: 20, min: 15 };
+        return {
+          key: key,
+          max: round2(Number(p.max) || 0),
+          ideal: round2(Number(p.ideal) || 0),
+          min: round2(Number(p.min) || 0)
+        };
+      }
+
+      function applyPatternToItemModalFields() {
+        const idEl = document.getElementById("itemId");
+        if (idEl && idEl.value) return; // solo autocompletar al crear prenda nueva
+        const cat = document.getElementById("itemCategory").value;
+        const size = document.getElementById("itemSize").value;
+        const name = document.getElementById("itemName").value;
+        const pat = getPricePatternForItem(cat, size, name);
+        document.getElementById("itemTargetPrice").value = pat.ideal.toFixed(2);
+        document.getElementById("itemMinPrice").value = pat.min.toFixed(2);
+      }
+
+      function renderPricePatternsModal() {
+        const box = document.getElementById("pricePatternsList");
+        if (!box) return;
+        const map = (state.patronesPrecio && typeof state.patronesPrecio === "object") ? state.patronesPrecio : DEFAULT_PRICE_PATTERNS;
+        let html = '<div class="grid-2">';
+        Object.keys(DEFAULT_PRICE_PATTERNS).forEach(function (key) {
+          const p = map[key] || DEFAULT_PRICE_PATTERNS[key];
+          const label = PATTERN_LABELS[key] || key;
+          html += '<div class="card-dark" data-pat-key="' + escapeHtml(key) + '">';
+          html += '  <div style="font-weight:800; font-size:0.88rem; color:#fff; margin-bottom:8px;">' + escapeHtml(label) + '</div>';
+          html += '  <div class="grid-3">';
+          html += '    <div><label class="field-label" style="color:#93c5fd;">Máximo (€)</label><input type="number" step="0.01" min="0" data-pat-field="max" value="' + round2(p.max).toFixed(2) + '" /></div>';
+          html += '    <div><label class="field-label" style="color:#6ee7b7;">Ideal (€)</label><input type="number" step="0.01" min="0" data-pat-field="ideal" value="' + round2(p.ideal).toFixed(2) + '" /></div>';
+          html += '    <div><label class="field-label" style="color:#fcd34d;">Mínimo (€)</label><input type="number" step="0.01" min="0" data-pat-field="min" value="' + round2(p.min).toFixed(2) + '" /></div>';
+          html += '  </div>';
+          html += '</div>';
+        });
+        html += '</div>';
+        box.innerHTML = html;
+      }
+
+      function readPatternsFromModal() {
+        const next = {};
+        document.querySelectorAll("#pricePatternsList [data-pat-key]").forEach(function (card) {
+          const key = card.getAttribute("data-pat-key");
+          const maxVal = round2(parseFloat(card.querySelector('[data-pat-field="max"]').value) || 0);
+          const idealVal = round2(parseFloat(card.querySelector('[data-pat-field="ideal"]').value) || 0);
+          const minVal = round2(parseFloat(card.querySelector('[data-pat-field="min"]').value) || 0);
+          next[key] = { max: maxVal, ideal: idealVal, min: minVal };
+        });
+        return next;
+      }
+
+      document.getElementById("btnOpenPricePatterns").addEventListener("click", function () {
+        renderPricePatternsModal();
+        document.getElementById("pricePatternsModal").classList.add("open");
+      });
+      document.getElementById("btnClosePricePatterns").addEventListener("click", function () {
+        document.getElementById("pricePatternsModal").classList.remove("open");
+      });
+      document.getElementById("btnResetPatternsDefault").addEventListener("click", function () {
+        state.patronesPrecio = JSON.parse(JSON.stringify(DEFAULT_PRICE_PATTERNS));
+        renderPricePatternsModal();
+        saveState();
+        showToast("Patrones restaurados por defecto");
+      });
+      document.getElementById("btnSavePricePatterns").addEventListener("click", function () {
+        state.patronesPrecio = readPatternsFromModal();
+        saveState();
+        document.getElementById("pricePatternsModal").classList.remove("open");
+        showToast("Patrones de precios guardados");
+      });
+      document.getElementById("btnApplyPatternsToStock").addEventListener("click", function () {
+        state.patronesPrecio = readPatternsFromModal();
+        let count = 0;
+        state.prendas = state.prendas.map(function (p) {
+          if (p.sold || p.status === "Vendido") return p;
+          const pat = getPricePatternForItem(p.category, p.size, p.name);
+          count++;
+          return Object.assign({}, p, {
+            targetPrice: pat.ideal,
+            minPrice: pat.min,
+            maxPrice: pat.max
+          });
+        });
+        saveState();
+        document.getElementById("pricePatternsModal").classList.remove("open");
+        render();
+        showToast("Precios actualizados en " + count + " prendas del Stock");
+      });
+
+      document.getElementById("itemCategory").addEventListener("change", applyPatternToItemModalFields);
+      document.getElementById("itemSize").addEventListener("change", applyPatternToItemModalFields);
 
       /* ======================================================================
          RENDER PRINCIPAL
