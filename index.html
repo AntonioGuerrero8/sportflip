@@ -1552,6 +1552,16 @@
             <button type="button" class="btn btn-danger btn-sm" id="btnRemoveOlPhoto">Quitar foto</button>
           </div>
         </div>
+        <div class="form-group card-dark">
+          <label class="checkbox-row" style="color:#fcd34d;">
+            <input type="checkbox" id="olReservedCheck" />
+            <span>Marcar como reservado (aunque esté en camino)</span>
+          </label>
+          <div id="olReservedForWrap" style="display:none; margin-top:8px;">
+            <label class="field-label" style="color:#fcd34d;">Reservado para (cliente / persona)</label>
+            <input type="text" id="olReservedFor" placeholder="Ej. Carlos / Bizum dado / Cliente Vinted" />
+          </div>
+        </div>
         <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
           <button type="button" class="btn" id="btnCancelOrderLineModal">Cancelar</button>
           <button type="submit" class="btn btn-primary">Guardar en pedido</button>
@@ -3062,7 +3072,8 @@
               minPrice: getPricePatternForItem(category, itemSize, cleanName).min,
               maxPrice: getPricePatternForItem(category, itemSize, cleanName).max,
               manager: location || "Trasmallo",
-              status: "Disponible",
+              status: it.reserved ? "Reservado" : "Disponible",
+              reservedFor: it.reserved ? (it.reservedFor || "") : "",
               publishedVinted: false,
               supplierId: it.supplierId || "",
               supplierName: it.supplierName || (supObjPush ? supObjPush.name : ""),
@@ -3513,8 +3524,9 @@
                 }
                 html += '    <div>';
                 html += '      <strong>' + it.qty + 'x</strong> ' + escapeHtml(cleanName) + ' <span style="color:var(--text-muted);">(' + escapeHtml(it.category) + ' · Talla ' + escapeHtml(itemSize) + ' · ' + it.weightGrams + 'g · base ' + formatEur(it.baseEur || 0) + ' + envío ' + formatEur(it.shipPerUnit || 0) + ')</span>';
-                if (supLbl || hasChart) {
+                if (supLbl || hasChart || it.reserved) {
                   html += '      <div class="badges-row" style="margin-top:3px; margin-bottom:0;">';
+                  if (it.reserved) html += '        <span class="badge badge-amber">Reservado' + (it.reservedFor ? ': ' + escapeHtml(it.reservedFor) : '') + '</span>';
                   if (supLbl) html += '        <span class="badge badge-blue">Prov: ' + escapeHtml(supLbl) + '</span>';
                   if (hasChart) html += '        <span class="badge badge-emerald">✓ Medidas</span>';
                   html += '      </div>';
@@ -3524,6 +3536,7 @@
                 html += '  <div style="display:flex; align-items:center; gap:8px;">';
                 html += '    <span class="tabular" style="color:#6ee7b7; font-weight:800; white-space:nowrap;">' + formatEur(unitCostShown) + '/ud</span>';
                 if (!isReceived) {
+                  html += '  <button type="button" class="btn ' + (it.reserved ? "btn-amber" : "") + ' btn-sm" data-toggle-ord-res="' + escapeHtml(ord.id) + '" data-line-idx="' + itIdx + '">' + (it.reserved ? "Quitar reserva" : "Reservar") + '</button>';
                   html += '  <button type="button" class="btn btn-sm" data-edit-ord-line="' + escapeHtml(ord.id) + '" data-line-idx="' + itIdx + '">Editar prenda</button>';
                 }
                 html += '  </div>';
@@ -3610,6 +3623,28 @@
             } else if (ev.key === "Escape") {
               render();
             }
+          });
+        });
+
+        container.querySelectorAll("[data-toggle-ord-res]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const ordId = btn.getAttribute("data-toggle-ord-res");
+            const idx = parseInt(btn.getAttribute("data-line-idx"), 10);
+            const ord = state.pedidos.find(function (o) { return o.id === ordId; });
+            if (!ord || !Array.isArray(ord.items) || !ord.items[idx]) return;
+            const line = ord.items[idx];
+            if (!line.reserved) {
+              const who = window.prompt("¿Para quién reservas esta prenda? (opcional)", line.reservedFor || "");
+              if (who === null) return;
+              line.reserved = true;
+              line.reservedFor = who.trim();
+            } else {
+              line.reserved = false;
+              line.reservedFor = "";
+            }
+            saveState();
+            render();
+            showToast(line.reserved ? ("Reservada" + (line.reservedFor ? " para " + line.reservedFor : "")) : "Reserva quitada");
           });
         });
 
@@ -5080,8 +5115,25 @@
         if (editingOrderLine.photo) { pImg.src = editingOrderLine.photo; pWrap.style.display = "flex"; }
         else { pImg.src = ""; pWrap.style.display = "none"; }
 
+        const resChk = document.getElementById("olReservedCheck");
+        const resForInp = document.getElementById("olReservedFor");
+        const resForWrap = document.getElementById("olReservedForWrap");
+        if (resChk && resForInp && resForWrap) {
+          resChk.checked = Boolean(it.reserved);
+          resForInp.value = it.reservedFor || "";
+          resForWrap.style.display = resChk.checked ? "block" : "none";
+        }
         document.getElementById("orderLineModal").classList.add("open");
       }
+
+      document.getElementById("olReservedCheck").addEventListener("change", function (e) {
+        const wrap = document.getElementById("olReservedForWrap");
+        if (wrap) wrap.style.display = e.target.checked ? "block" : "none";
+        if (e.target.checked) {
+          const inp = document.getElementById("olReservedFor");
+          if (inp) inp.focus();
+        }
+      });
 
       document.getElementById("btnCloseOrderLineModal").addEventListener("click", function () {
         document.getElementById("orderLineModal").classList.remove("open");
@@ -5138,6 +5190,10 @@
         line.qty = Math.max(1, parseInt(document.getElementById("olQty").value, 10) || 1);
         line.supplierId = supId;
         line.supplierName = supName;
+        const isRes = Boolean(document.getElementById("olReservedCheck").checked);
+        const resFor = (document.getElementById("olReservedFor").value || "").trim();
+        line.reserved = isRes;
+        line.reservedFor = isRes ? resFor : "";
         line.sizeChartPhoto = editingOrderLine.chart || "";
         line.photo = editingOrderLine.photo || generateThumbForProduct(line.name, line.category);
 
