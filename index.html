@@ -1646,7 +1646,7 @@
         "Camiseta NBA":       { max: 25, ideal: 20, min: 17 },
         "Camiseta Training":  { max: 20, ideal: 18, min: 12 },
         "Chaqueta Training":  { max: 28, ideal: 25, min: 20 },
-        "Calcetines":         { mode: "cost_pct", maxPct: 0.75, idealPct: 0.50, minPct: 0.25 }
+        "Calcetines":         { mode: "cost_pct", maxPct: 0.75, idealPct: 0.50, minPct: 0.30 }
       };
       const PATTERN_LABELS = {
         "Camiseta futbol":    "Camiseta futbol (25 / 20 / 15 €)",
@@ -1656,7 +1656,7 @@
         "Camiseta NBA":       "Camiseta NBA",
         "Camiseta Training":  "Camiseta Training",
         "Chaqueta Training":  "Chaqueta Training (28 / 25 / 20 €)",
-        "Calcetines":         "Calcetines (% sobre coste: +75% / +50% / +25%)"
+        "Calcetines":         "Calcetines (% sobre coste: +75% / +50% / +30%)"
       };
 
       function getEmptyState() {
@@ -1767,7 +1767,7 @@
         base.saldosPendientesOverride = (raw.saldosPendientesOverride && typeof raw.saldosPendientesOverride === "object")
           ? Object.assign({}, raw.saldosPendientesOverride)
           : {};
-        base.patronesAplicadosV81 = Boolean(raw.patronesAplicadosV81);
+        base.patronesAplicadosV82 = Boolean(raw.patronesAplicadosV82);
         return base;
       }
 
@@ -5368,9 +5368,9 @@
         };
       }
 
-      function applyPatternToItemModalFields() {
+      function applyPatternToItemModalFields(forceUpdate) {
         const idEl = document.getElementById("itemId");
-        if (idEl && idEl.value) return; // solo autocompletar al crear prenda nueva
+        if (!forceUpdate && idEl && idEl.value) return;
         const cat = document.getElementById("itemCategory").value;
         const size = document.getElementById("itemSize").value;
         const name = document.getElementById("itemName").value;
@@ -5472,7 +5472,7 @@
 
       document.getElementById("itemCategory").addEventListener("change", function () {
         syncItemSizeOptionsForCategory(document.getElementById("itemCategory").value);
-        applyPatternToItemModalFields();
+        applyPatternToItemModalFields(true);
       });
       document.getElementById("itemSize").addEventListener("change", applyPatternToItemModalFields);
       document.getElementById("itemCost").addEventListener("input", applyPatternToItemModalFields);
@@ -5494,7 +5494,7 @@
 
       // Aplicar patrones de precios automáticamente una sola vez (v8.0: Conjunto + Chándal adulto/infantil)
       function applyPatternsToExistingStockOnce() {
-        if (state.patronesAplicadosV81) return;
+        if (state.patronesAplicadosV82) return;
         state.patronesPrecio = Object.assign(
           {},
           state.patronesPrecio || {},
@@ -5504,7 +5504,7 @@
             "Chandal adulto":    { max: 45, ideal: 40, min: 35 },
             "Chandal infantil":  { max: 40, ideal: 35, min: 30 },
             "Chaqueta Training": { max: 28, ideal: 25, min: 20 },
-            "Calcetines":        { mode: "cost_pct", maxPct: 0.75, idealPct: 0.50, minPct: 0.25 }
+            "Calcetines":        { mode: "cost_pct", maxPct: 0.75, idealPct: 0.50, minPct: 0.30 }
           }
         );
         let updated = 0;
@@ -5529,7 +5529,7 @@
             maxPrice: pat.max
           });
         });
-        state.patronesAplicadosV81 = true;
+        state.patronesAplicadosV82 = true;
         saveState();
         if (updated > 0) {
           showToast("Baremo v8.0 aplicado a " + updated + " prendas del Stock");
