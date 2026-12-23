@@ -942,12 +942,12 @@
 
     .order-line-row {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: center;
       padding: 8px 0;
       border-bottom: 1px solid var(--border);
       font-size: 0.79rem;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
     }
 
@@ -956,7 +956,7 @@
       align-items: flex-start;
       gap: 8px;
       min-width: 0;
-      flex: 1 1 240px;
+      flex: 1 1 260px;
       overflow-wrap: anywhere;
     }
 
@@ -965,34 +965,91 @@
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
-      justify-content: flex-end;
+      justify-content: flex-start;
+      flex-shrink: 0;
     }
 
-    @media (max-width: 600px) {
-      .order-card-head {
-        flex-direction: column;
-        align-items: stretch;
+    @media (max-width: 760px) {
+      #appMain .card {
+        padding: 12px;
       }
 
-      .order-card-totals {
-        text-align: left;
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 8px;
-        flex-wrap: wrap;
-        padding-top: 6px;
-        border-top: 1px dashed var(--border);
+      #appMain .order-card-head {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
       }
 
-      .order-line-row {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 8px;
+      #appMain .order-card-meta {
+        width: 100% !important;
+        min-width: 0 !important;
+        flex: 0 0 auto !important;
       }
 
-      .order-line-actions {
-        justify-content: flex-start;
+      #appMain .ord-title-view {
+        display: flex !important;
+        align-items: flex-start !important;
+        flex-wrap: wrap !important;
+        word-break: break-word !important;
+        overflow-wrap: anywhere !important;
+        margin-top: 4px;
+      }
+
+      #appMain .order-card-totals {
+        width: 100% !important;
+        text-align: left !important;
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: baseline !important;
+        gap: 8px !important;
+        flex-wrap: wrap !important;
+        padding-top: 8px !important;
+        border-top: 1px dashed var(--border) !important;
+      }
+
+      #appMain .order-line-row {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        padding: 10px 0 !important;
+      }
+
+      #appMain .order-line-main {
+        width: 100% !important;
+        min-width: 0 !important;
+        flex: 0 0 auto !important;
+      }
+
+      #appMain .order-line-main > div {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+      }
+
+      #appMain .order-line-actions {
+        width: 100% !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        gap: 6px !important;
+      }
+
+      #appMain .order-line-actions > span[style*="white-space:nowrap"] {
+        white-space: normal !important;
+      }
+
+      #appMain .stock-actions {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+      }
+
+      #appMain .stock-actions .btn {
+        width: 100% !important;
       }
     }
 
