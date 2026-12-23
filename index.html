@@ -910,6 +910,92 @@
       display: block;
     }
 
+    /* ==========================================================================
+       MEJORA VISUAL MÓVIL EN PEDIDOS (SIN MODIFICAR DATOS)
+       ========================================================================== */
+    .order-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .order-card-meta {
+      flex: 1 1 240px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .order-card-totals {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .order-title-edit {
+      display: none;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .order-line-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.79rem;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .order-line-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 240px;
+      overflow-wrap: anywhere;
+    }
+
+    .order-line-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    @media (max-width: 600px) {
+      .order-card-head {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .order-card-totals {
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding-top: 6px;
+        border-top: 1px dashed var(--border);
+      }
+
+      .order-line-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .order-line-actions {
+        justify-content: flex-start;
+      }
+    }
+
     .empty-state {
       text-align: center;
       padding: 28px 16px;
@@ -2600,7 +2686,7 @@
         let html = "";
 
         html += '<div class="section-header">';
-        html += '  <div style="display:flex; align-items:center; gap:8px;">';
+        html += '  <div class="order-line-actions">';
         html += '    <h2 class="section-title">Stock</h2>';
         if (clientMode) {
           html += '    <span class="badge badge-blue">Modo Cliente</span>';
@@ -3496,8 +3582,8 @@
           ordersToShow.forEach(function (ord) {
             const isReceived = ord.status === "Recibido";
             html += '<div class="card">';
-            html += '  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">';
-            html += '    <div style="flex:1; min-width:220px;">';
+            html += '  <div class="order-card-head">';
+            html += '    <div class="order-card-meta">';
             html += '      <div class="badges-row">';
             html += '        <span class="badge ' + (isReceived ? "badge-emerald" : "badge-amber") + '">' + escapeHtml(ord.status) + '</span>';
             html += '        <span class="badge badge-purple">Destino: ' + escapeHtml(ord.location) + '</span>';
@@ -3510,13 +3596,13 @@
             html += '        <span>' + escapeHtml(ord.reference) + '</span>';
             html += '        <span style="font-size:0.72rem; font-weight:600; color:#93c5fd;">✎</span>';
             html += '      </div>';
-            html += '      <div class="ord-title-edit" id="ordTitleEdit_' + escapeHtml(ord.id) + '" style="display:none; gap:6px; align-items:center; margin-top:4px;">';
+            html += '      <div class="ord-title-edit" id="ordTitleEdit_' + escapeHtml(ord.id) + '">';
             html += '        <input type="text" id="ordTitleInput_' + escapeHtml(ord.id) + '" value="' + escapeHtml(ord.reference) + '" style="max-width:340px;" />';
             html += '        <button type="button" class="btn btn-primary btn-sm" data-save-ord-title="' + escapeHtml(ord.id) + '">Guardar</button>';
             html += '        <button type="button" class="btn btn-sm" data-cancel-ord-title="' + escapeHtml(ord.id) + '">Cancelar</button>';
             html += '      </div>';
             html += '    </div>';
-            html += '    <div style="text-align:right;" class="tabular">';
+            html += '    <div class="order-card-totals tabular">';
             html += '      <div style="font-size:1.12rem; font-weight:800; color:#fff;">' + formatEur(ord.totalCost) + '</div>';
             html += '      <div style="font-size:0.74rem; color:var(--text-muted);">Envío incluido: ' + formatEur(ord.totalShipping) + '</div>';
             html += '    </div>';
@@ -3531,8 +3617,8 @@
                 const thumbSrc = it.photo || generateThumbForProduct(cleanName, it.category);
                 const supLbl = it.supplierName || (it.supplierId && getSupplierById(it.supplierId) ? getSupplierById(it.supplierId).name : "");
                 const hasChart = Boolean(it.sizeChartPhoto || (it.supplierId && getSupplierById(it.supplierId) && getSupplierById(it.supplierId).sizeChartPhoto));
-                html += '<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.79rem; gap:8px; flex-wrap:wrap;">';
-                html += '  <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">';
+                html += '<div class="order-line-row">';
+                html += '  <div class="order-line-main">';
                 if (thumbSrc) {
                   html += '<img src="' + escapeHtml(thumbSrc) + '" alt="" style="width:34px;height:34px;border-radius:6px;object-fit:cover;flex-shrink:0;" />';
                 }
@@ -3547,7 +3633,7 @@
                 }
                 html += '    </div>';
                 html += '  </div>';
-                html += '  <div style="display:flex; align-items:center; gap:8px;">';
+                html += '  <div class="order-line-actions">';
                 html += '    <span class="tabular" style="color:#6ee7b7; font-weight:800; white-space:nowrap;">' + formatEur(unitCostShown) + '/ud</span>';
                 html += '  <button type="button" class="btn ' + (it.reserved ? "btn-amber" : "") + ' btn-sm" data-toggle-ord-res="' + escapeHtml(ord.id) + '" data-line-idx="' + itIdx + '">' + (it.reserved ? "Quitar reserva" : "Reservar") + '</button>';
                 if (!isReceived) {
@@ -4136,7 +4222,7 @@
             html += '      </div>';
             html += '      <div style="font-weight:800; color:#fff;">' + escapeHtml(pur.concept) + '</div>';
             html += '    </div>';
-            html += '    <div style="text-align:right;" class="tabular">';
+            html += '    <div class="order-card-totals tabular">';
             html += '      <div style="font-weight:800; font-size:1rem; color:#fff;">Total: ' + formatEur(total) + '</div>';
             if (isAdvance) {
               html += '    <div style="font-size:0.74rem; color:#6ee7b7;">Reembolsado: ' + formatEur(recovered) + '</div>';
