@@ -1007,6 +1007,7 @@
               <option value="L">L</option>
               <option value="XL">XL</option>
               <option value="XXL">XXL</option>
+              <option value="XXXL">XXXL</option>
               <option value="Única">Única</option>
               <option value="10">10</option>
               <option value="12">12</option>
@@ -1327,6 +1328,7 @@
                 <option value="L">L</option>
                 <option value="XL">XL</option>
                 <option value="XXL">XXL</option>
+              <option value="XXXL">XXXL</option>
                 <option value="Única">Única</option>
                 <option value="10">10</option>
                 <option value="12">12</option>
@@ -1626,7 +1628,7 @@
         "Camiseta Training",
         "Calcetines"
       ];
-      const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Única", "10", "12", "14", "16", "18"];
+      const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "Única", "10", "12", "14", "16", "18"];
       const KIDS_SIZES = ["10", "12", "14", "16", "18"];
       const DEFAULT_PRICE_PATTERNS = {
         "Camiseta futbol":    { max: 25, ideal: 20, min: 15 },
@@ -1640,8 +1642,8 @@
       const PATTERN_LABELS = {
         "Camiseta futbol":    "Camisetas fútbol",
         "Conjunto Training":  "Conjunto (Training / equipación)",
-        "Chandal adulto":     "Chándal adulto training",
-        "Chandal niño":       "Chándal niño training (tallas 10-18)",
+        "Chandal adulto":     "Chándal adulto (tallas S–XXXL)",
+        "Chandal niño":       "Chándal infantil (tallas 10–18)",
         "Camiseta NBA":       "Camiseta NBA",
         "Camiseta Training":  "Camiseta Training",
         "Calcetines":         "Calcetines"
@@ -1827,7 +1829,7 @@
         }
         const numMatch = cleaned.match(/(10|12|14|16|18)/);
         if (numMatch) return numMatch[1];
-        const alphaMatch = upper.match(/(XXL|XL|XS|S|M|L)/);
+        const alphaMatch = upper.match(/(XXXL|XXL|XL|XS|S|M|L)/);
         if (alphaMatch) return alphaMatch[1];
         return cleaned;
       }
@@ -5260,6 +5262,9 @@
         const cat = String(category || "").trim();
         const sz = normalizeSize(size || "");
         const lower = String(name || "").toLowerCase();
+        if (lower.indexOf("conjunto") !== -1 || cat === "Conjunto Training") {
+          return "Conjunto Training";
+        }
         if (cat === "Chandal" || cat === "Chándales / Conjuntos" || lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1) {
           const isKids = KIDS_SIZES.indexOf(sz) !== -1 || lower.indexOf("niño") !== -1 || lower.indexOf("nino") !== -1 || lower.indexOf("infantil") !== -1;
           return isKids ? "Chandal niño" : "Chandal adulto";
@@ -5383,24 +5388,44 @@
         }
       }
 
-      // Aplicar patrones de precios automáticamente una sola vez a las prendas que ya estaban en Stock
+      // Aplicar patrones de precios automáticamente una sola vez (v8.0: Conjunto + Chándal adulto/infantil)
       function applyPatternsToExistingStockOnce() {
-        if (state.patronesAplicadosV79) return;
+        if (state.patronesAplicadosV80) return;
+        state.patronesPrecio = Object.assign(
+          {},
+          state.patronesPrecio || {},
+          {
+            "Conjunto Training": { max: 25, ideal: 25, min: 20 },
+            "Chandal adulto":    { max: 45, ideal: 40, min: 35 },
+            "Chandal niño":      { max: 40, ideal: 35, min: 30 }
+          }
+        );
         let updated = 0;
         state.prendas = state.prendas.map(function (p) {
           if (p.sold || p.status === "Vendido") return p;
-          const pat = getPricePatternForItem(p.category, p.size, p.name);
+          const lower = String(p.name || "").toLowerCase();
+          let nextCat = p.category;
+          let nextName = p.name;
+          if (lower.indexOf("arsena azul") !== -1) {
+            nextName = String(p.name).replace(/arsena/i, "Arsenal");
+          }
+          if (lower.indexOf("conjunto") !== -1 && nextCat === "Chandal") {
+            nextCat = "Conjunto Training";
+          }
+          const pat = getPricePatternForItem(nextCat, p.size, nextName);
           updated++;
           return Object.assign({}, p, {
+            name: nextName,
+            category: nextCat,
             targetPrice: pat.ideal,
             minPrice: pat.min,
             maxPrice: pat.max
           });
         });
-        state.patronesAplicadosV79 = true;
+        state.patronesAplicadosV80 = true;
         saveState();
         if (updated > 0) {
-          showToast("Patrones aplicados a " + updated + " prendas del Stock actual");
+          showToast("Baremo v8.0 aplicado a " + updated + " prendas del Stock");
         }
       }
 
