@@ -996,6 +996,7 @@
               <option value="Camiseta NBA">Camiseta NBA</option>
               <option value="Conjunto Training">Conjunto Training</option>
               <option value="Camiseta Training">Camiseta Training</option>
+              <option value="Chaqueta Training">Chaqueta Training</option>
               <option value="Calcetines">Calcetines</option>
             </select>
           </div>
@@ -1319,6 +1320,7 @@
                 <option value="Camiseta NBA">Camiseta NBA</option>
                 <option value="Conjunto Training">Conjunto Training</option>
                 <option value="Camiseta Training">Camiseta Training</option>
+              <option value="Chaqueta Training">Chaqueta Training</option>
                 <option value="Calcetines">Calcetines</option>
               </select>
             </div>
@@ -1630,6 +1632,7 @@
         "Camiseta NBA",
         "Conjunto Training",
         "Camiseta Training",
+        "Chaqueta Training",
         "Calcetines"
       ];
       const ADULT_SIZES = ["S", "M", "L", "XL", "XXL", "XXXL"];
@@ -1642,6 +1645,7 @@
         "Conjunto Training":  { max: 25, ideal: 25, min: 20 },
         "Camiseta NBA":       { max: 25, ideal: 20, min: 17 },
         "Camiseta Training":  { max: 20, ideal: 18, min: 12 },
+        "Chaqueta Training":  { max: 28, ideal: 25, min: 20 },
         "Calcetines":         { mode: "cost_pct", maxPct: 0.75, idealPct: 0.50, minPct: 0.25 }
       };
       const PATTERN_LABELS = {
@@ -1651,6 +1655,7 @@
         "Conjunto Training":  "Conjunto Training (25 / 25 / 20 €)",
         "Camiseta NBA":       "Camiseta NBA",
         "Camiseta Training":  "Camiseta Training",
+        "Chaqueta Training":  "Chaqueta Training (28 / 25 / 20 €)",
         "Calcetines":         "Calcetines (% sobre coste: +75% / +50% / +25%)"
       };
 
@@ -1762,7 +1767,7 @@
         base.saldosPendientesOverride = (raw.saldosPendientesOverride && typeof raw.saldosPendientesOverride === "object")
           ? Object.assign({}, raw.saldosPendientesOverride)
           : {};
-        base.patronesAplicadosV80 = Boolean(raw.patronesAplicadosV80);
+        base.patronesAplicadosV81 = Boolean(raw.patronesAplicadosV81);
         return base;
       }
 
@@ -2847,8 +2852,12 @@
       function detectCategoryFromName(name) {
         const lower = (name || "").toLowerCase();
         if (lower.indexOf("nba") !== -1 || lower.indexOf("76ers") !== -1 || lower.indexOf("lebron") !== -1) return "Camiseta NBA";
-        if (lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1) return "Chandal";
-        if (lower.indexOf("conjunto") !== -1 || (lower.indexOf("training") !== -1 && (lower.indexOf("conjunto") !== -1 || lower.indexOf("chandal") !== -1 || lower.indexOf("pantalon") !== -1 || lower.indexOf("pantalón") !== -1))) return "Conjunto Training";
+        if (lower.indexOf("chaqueta") !== -1 && lower.indexOf("training") !== -1) return "Chaqueta Training";
+        if (lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1) {
+          if (lower.indexOf("infantil") !== -1 || lower.indexOf("niño") !== -1 || lower.indexOf("nino") !== -1) return "Chandal infantil";
+          return "Chandal adulto";
+        }
+        if (lower.indexOf("conjunto") !== -1 || (lower.indexOf("training") !== -1 && (lower.indexOf("conjunto") !== -1 || lower.indexOf("pantalon") !== -1 || lower.indexOf("pantalón") !== -1))) return "Conjunto Training";
         if (lower.indexOf("training") !== -1) return "Camiseta Training";
         if (lower.indexOf("calcet") !== -1 || lower.indexOf("sock") !== -1) return "Calcetines";
         return "Camiseta futbol";
@@ -5323,7 +5332,8 @@
           const isKids = KIDS_SIZES.indexOf(sz) !== -1 || lower.indexOf("niño") !== -1 || lower.indexOf("nino") !== -1 || lower.indexOf("infantil") !== -1;
           return isKids ? "Chandal infantil" : "Chandal adulto";
         }
-        if (cat === "Camiseta futbol") return "Camiseta futbol";
+        if (cat === "Chaqueta Training" || lower.indexOf("chaqueta training") !== -1) return "Chaqueta Training";
+        if (cat === "Camiseta futbol" || cat === "Camisetas") return "Camiseta futbol";
         if (cat === "Camisetas NBA") return "Camiseta NBA";
         if (state.patronesPrecio && state.patronesPrecio[cat]) return cat;
         if (DEFAULT_PRICE_PATTERNS[cat]) return cat;
@@ -5484,7 +5494,7 @@
 
       // Aplicar patrones de precios automáticamente una sola vez (v8.0: Conjunto + Chándal adulto/infantil)
       function applyPatternsToExistingStockOnce() {
-        if (state.patronesAplicadosV80) return;
+        if (state.patronesAplicadosV81) return;
         state.patronesPrecio = Object.assign(
           {},
           state.patronesPrecio || {},
@@ -5493,6 +5503,7 @@
             "Conjunto Training": { max: 25, ideal: 25, min: 20 },
             "Chandal adulto":    { max: 45, ideal: 40, min: 35 },
             "Chandal infantil":  { max: 40, ideal: 35, min: 30 },
+            "Chaqueta Training": { max: 28, ideal: 25, min: 20 },
             "Calcetines":        { mode: "cost_pct", maxPct: 0.75, idealPct: 0.50, minPct: 0.25 }
           }
         );
@@ -5518,7 +5529,7 @@
             maxPrice: pat.max
           });
         });
-        state.patronesAplicadosV80 = true;
+        state.patronesAplicadosV81 = true;
         saveState();
         if (updated > 0) {
           showToast("Baremo v8.0 aplicado a " + updated + " prendas del Stock");
