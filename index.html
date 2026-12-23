@@ -990,7 +990,8 @@
           <div class="form-group">
             <label class="field-label">Categoría</label>
             <select id="itemCategory">
-              <option value="Chandal">Chandal</option>
+              <option value="Chandal adulto">Chandal adulto</option>
+              <option value="Chandal infantil">Chandal infantil</option>
               <option value="Camiseta futbol">Camiseta futbol</option>
               <option value="Camiseta NBA">Camiseta NBA</option>
               <option value="Conjunto Training">Conjunto Training</option>
@@ -1001,19 +1002,20 @@
           <div class="form-group">
             <label class="field-label">Talla</label>
             <select id="itemSize">
-              <option value="XS">XS</option>
-              <option value="S">S</option>
-              <option value="M" selected>M</option>
+              <option value="S" selected>S</option>
+              <option value="M">M</option>
               <option value="L">L</option>
               <option value="XL">XL</option>
               <option value="XXL">XXL</option>
               <option value="XXXL">XXXL</option>
+              <option value="XS">XS</option>
               <option value="Única">Única</option>
               <option value="10">10</option>
               <option value="12">12</option>
               <option value="14">14</option>
               <option value="16">16</option>
               <option value="18">18</option>
+              <option value="20">20</option>
             </select>
           </div>
           <div class="form-group">
@@ -1311,7 +1313,8 @@
             <div class="form-group">
               <label class="field-label">Categoría</label>
               <select id="purStockCat">
-                <option value="Chandal">Chandal</option>
+                <option value="Chandal adulto">Chandal adulto</option>
+                <option value="Chandal infantil">Chandal infantil</option>
                 <option value="Camiseta futbol">Camiseta futbol</option>
                 <option value="Camiseta NBA">Camiseta NBA</option>
                 <option value="Conjunto Training">Conjunto Training</option>
@@ -1621,32 +1624,34 @@
       const ALL_PEOPLE = ["Nene", "Ale", "David", "Brenda"];
       const LOCATIONS = ["Trasmallo", "Nene", "Ale", "David", "Brenda"];
       const CATEGORIES = [
-        "Chandal",
+        "Chandal adulto",
+        "Chandal infantil",
         "Camiseta futbol",
         "Camiseta NBA",
         "Conjunto Training",
         "Camiseta Training",
         "Calcetines"
       ];
-      const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "Única", "10", "12", "14", "16", "18"];
-      const KIDS_SIZES = ["10", "12", "14", "16", "18"];
+      const ADULT_SIZES = ["S", "M", "L", "XL", "XXL", "XXXL"];
+      const KIDS_SIZES = ["10", "12", "14", "16", "18", "20"];
+      const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "Única", "10", "12", "14", "16", "18", "20"];
       const DEFAULT_PRICE_PATTERNS = {
         "Camiseta futbol":    { max: 25, ideal: 20, min: 15 },
-        "Conjunto Training":  { max: 25, ideal: 25, min: 20 },
         "Chandal adulto":     { max: 45, ideal: 40, min: 35 },
-        "Chandal niño":       { max: 40, ideal: 35, min: 30 },
+        "Chandal infantil":   { max: 40, ideal: 35, min: 30 },
+        "Conjunto Training":  { max: 25, ideal: 25, min: 20 },
         "Camiseta NBA":       { max: 25, ideal: 20, min: 17 },
         "Camiseta Training":  { max: 20, ideal: 18, min: 12 },
-        "Calcetines":         { max: 10, ideal: 8,  min: 5 }
+        "Calcetines":         { mode: "cost_pct", maxPct: 0.75, idealPct: 0.50, minPct: 0.25 }
       };
       const PATTERN_LABELS = {
-        "Camiseta futbol":    "Camisetas fútbol",
-        "Conjunto Training":  "Conjunto (Training / equipación)",
-        "Chandal adulto":     "Chándal adulto (tallas S–XXXL)",
-        "Chandal niño":       "Chándal infantil (tallas 10–18)",
+        "Camiseta futbol":    "Camiseta futbol (25 / 20 / 15 €)",
+        "Chandal adulto":     "Chandal adulto (45 / 40 / 35 € · S–XXXL)",
+        "Chandal infantil":   "Chandal infantil (40 / 35 / 30 € · 10–20)",
+        "Conjunto Training":  "Conjunto Training (25 / 25 / 20 €)",
         "Camiseta NBA":       "Camiseta NBA",
         "Camiseta Training":  "Camiseta Training",
-        "Calcetines":         "Calcetines"
+        "Calcetines":         "Calcetines (% sobre coste: +75% / +50% / +25%)"
       };
 
       function getEmptyState() {
@@ -1754,6 +1759,10 @@
             Brenda: round2(Number(s.Brenda) || 0)
           };
         }
+        base.saldosPendientesOverride = (raw.saldosPendientesOverride && typeof raw.saldosPendientesOverride === "object")
+          ? Object.assign({}, raw.saldosPendientesOverride)
+          : {};
+        base.patronesAplicadosV80 = Boolean(raw.patronesAplicadosV80);
         return base;
       }
 
@@ -1802,7 +1811,7 @@
       /* Limpia referencias repetitivas a ubicaciones dentro de la descripción */
       function cleanProductDescription(rawName, category) {
         let text = String(rawName == null ? "" : rawName).trim();
-        const locPattern = /(trasmallo|nene|ale|david|brenda)/gi;
+        const locPattern = /(?:^|[\s\-_/|,;])(trasmallo|nene|ale|david|brenda)(?=$|[\s\-_/|,;])/gi;
         text = text
           .replace(locPattern, "")
           .replace(/\s*[\/|\-–•]\s*(?=[\/|\-–•]|$)/g, " ")
@@ -2123,9 +2132,7 @@
         reader.onload = function (ev) {
           try {
             state = sanitizeState(JSON.parse(ev.target.result));
-            if (editingOrderLine.chart) addImageToLibrary("Medidas " + line.name, "medidas", editingOrderLine.chart);
-        if (editingOrderLine.photo) addImageToLibrary(line.name, "prenda", editingOrderLine.photo);
-        saveState();
+            saveState();
             render();
             showToast("Datos importados correctamente");
           } catch (err) {
@@ -2175,7 +2182,7 @@
           document.getElementById("itemId").value = item.id;
           document.getElementById("itemName").value = item.name || "";
           document.getElementById("itemCategory").value =
-            CATEGORIES.indexOf(item.category) !== -1 ? item.category : "Camisetas fútbol";
+            CATEGORIES.indexOf(item.category) !== -1 ? item.category : "Camiseta futbol";
           document.getElementById("itemSize").value = normalizeSize(item.size || "M");
           document.getElementById("itemWeightGrams").value = item.weightGrams != null ? item.weightGrams : 250;
           document.getElementById("itemCost").value = item.cost != null ? item.cost : "";
@@ -2191,7 +2198,7 @@
           title.textContent = "Añadir prenda";
           document.getElementById("itemId").value = "";
           document.getElementById("itemName").value = "";
-          document.getElementById("itemCategory").value = "Camisetas fútbol";
+          document.getElementById("itemCategory").value = "Camiseta futbol";
           document.getElementById("itemSize").value = "M";
           document.getElementById("itemWeightGrams").value = "250";
           document.getElementById("itemCost").value = "";
@@ -3229,7 +3236,7 @@
           firstRow.forEach(function (h, i) {
             if (colMap.name === -1 && /(nombre|prenda|articulo|artículo|producto|item|descripcion|descripción|title)/.test(h)) colMap.name = i;
             else if (colMap.size === -1 && /(talla|size)/.test(h)) colMap.size = i;
-            else if (colMap.weight === -1 && /(peso|weight|gramos|g)/.test(h)) colMap.weight = i;
+            else if (colMap.weight === -1 && /(peso|weight|gramos|\bg\b)/.test(h)) colMap.weight = i;
             else if (colMap.qty === -1 && /(cant|cantidad|qty|uds|unidades)/.test(h)) colMap.qty = i;
             else if (colMap.price === -1 && /(precio|price|coste|importe|base|eur|cny|yuan)/.test(h)) colMap.price = i;
             else if (colMap.category === -1 && /(categoria|categoría|cat|tipo)/.test(h)) colMap.category = i;
@@ -4685,9 +4692,11 @@
         document.getElementById("manualCashForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const type = document.getElementById("cashMovType").value;
-          const person = document.getElementById("cashMovPerson").value;
+          const personEl = document.getElementById("cashMovPerson");
+          const person = personEl ? personEl.value : "Nene";
           const rawAmount = round2(parseFloat(document.getElementById("cashMovAmount").value) || 0);
-          const note = document.getElementById("cashMovNote").value.trim();
+          const noteEl = document.getElementById("cashMovNote");
+          const note = noteEl ? noteEl.value.trim() : "";
           if (rawAmount <= 0) return;
 
           const signed = type === "Gasto de caja" ? -rawAmount : rawAmount;
@@ -5200,6 +5209,17 @@
               editingOrderLine.photo = entry.dataUrl;
               document.getElementById("olPhotoPreview").src = entry.dataUrl;
               document.getElementById("olPhotoPreviewWrap").style.display = "flex";
+            } else if (mlPickTarget === "itemChart") {
+              currentItemSizeChartUrl = entry.dataUrl;
+              updateItemSizeChartPreview();
+            } else if (mlPickTarget === "itemPhoto") {
+              currentPhotoDataUrl = entry.dataUrl;
+              updateItemPhotoPreview();
+            } else if (mlPickTarget === "supChart") {
+              currentSupplierChartUrl = entry.dataUrl;
+              const img = document.getElementById("supChartPreview");
+              const wrap = document.getElementById("supChartPreviewWrap");
+              if (img && wrap) { img.src = entry.dataUrl; wrap.style.display = "flex"; }
             }
             document.getElementById("mediaLibraryModal").classList.remove("open");
             showToast("Imagen seleccionada de la biblioteca");
@@ -5258,28 +5278,78 @@
       });
 
 
+      function syncItemSizeOptionsForCategory(category, preferredSize) {
+        const sel = document.getElementById("itemSize");
+        if (!sel) return;
+        const cat = String(category || "").trim();
+        let ordered = [];
+        if (cat === "Chandal adulto") {
+          ordered = ADULT_SIZES.concat(["XS", "Única", "10", "12", "14", "16", "18", "20"]);
+        } else if (cat === "Chandal infantil" || cat === "Chandal niño") {
+          ordered = KIDS_SIZES.concat(["S", "M", "L", "XL", "XXL", "XXXL", "XS", "Única"]);
+        } else {
+          ordered = SIZES.slice();
+        }
+        const current = normalizeSize(preferredSize != null ? preferredSize : sel.value);
+        sel.innerHTML = ordered.map(function (sz) {
+          return '<option value="' + escapeHtml(sz) + '">' + escapeHtml(sz) + '</option>';
+        }).join("");
+        if (current && ordered.indexOf(current) !== -1) {
+          sel.value = current;
+        } else if (cat === "Chandal infantil" || cat === "Chandal niño") {
+          sel.value = "10";
+        } else {
+          sel.value = "M";
+        }
+      }
+
       function getPatternKeyForItem(category, size, name) {
         const cat = String(category || "").trim();
         const sz = normalizeSize(size || "");
         const lower = String(name || "").toLowerCase();
+        if (cat === "Calcetines" || lower.indexOf("calcet") !== -1 || lower.indexOf("sock") !== -1) {
+          return "Calcetines";
+        }
         if (lower.indexOf("conjunto") !== -1 || cat === "Conjunto Training") {
           return "Conjunto Training";
         }
+        if (cat === "Chandal infantil" || cat === "Chandal niño") {
+          return "Chandal infantil";
+        }
+        if (cat === "Chandal adulto") {
+          return "Chandal adulto";
+        }
         if (cat === "Chandal" || cat === "Chándales / Conjuntos" || lower.indexOf("chándal") !== -1 || lower.indexOf("chandal") !== -1) {
           const isKids = KIDS_SIZES.indexOf(sz) !== -1 || lower.indexOf("niño") !== -1 || lower.indexOf("nino") !== -1 || lower.indexOf("infantil") !== -1;
-          return isKids ? "Chandal niño" : "Chandal adulto";
+          return isKids ? "Chandal infantil" : "Chandal adulto";
         }
-        if (cat === "Camisetas fútbol") return "Camiseta futbol";
+        if (cat === "Camiseta futbol") return "Camiseta futbol";
         if (cat === "Camisetas NBA") return "Camiseta NBA";
         if (state.patronesPrecio && state.patronesPrecio[cat]) return cat;
         if (DEFAULT_PRICE_PATTERNS[cat]) return cat;
         return "Camiseta futbol";
       }
 
-      function getPricePatternForItem(category, size, name) {
+      function getPricePatternForItem(category, size, name, cost) {
         const key = getPatternKeyForItem(category, size, name);
         const map = (state.patronesPrecio && typeof state.patronesPrecio === "object") ? state.patronesPrecio : DEFAULT_PRICE_PATTERNS;
         const p = map[key] || DEFAULT_PRICE_PATTERNS[key] || { max: 25, ideal: 20, min: 15 };
+        if (key === "Calcetines" || p.mode === "cost_pct") {
+          const c = Math.max(0, Number(cost) || 0);
+          const maxPct = Number(p.maxPct != null ? p.maxPct : 0.75);
+          const idealPct = Number(p.idealPct != null ? p.idealPct : 0.50);
+          const minPct = Number(p.minPct != null ? p.minPct : 0.25);
+          return {
+            key: "Calcetines",
+            mode: "cost_pct",
+            maxPct: maxPct,
+            idealPct: idealPct,
+            minPct: minPct,
+            max: round2(c * (1 + maxPct)),
+            ideal: round2(c * (1 + idealPct)),
+            min: round2(c * (1 + minPct))
+          };
+        }
         return {
           key: key,
           max: round2(Number(p.max) || 0),
@@ -5294,7 +5364,8 @@
         const cat = document.getElementById("itemCategory").value;
         const size = document.getElementById("itemSize").value;
         const name = document.getElementById("itemName").value;
-        const pat = getPricePatternForItem(cat, size, name);
+        const cost = parseFloat(document.getElementById("itemCost").value) || 0;
+        const pat = getPricePatternForItem(cat, size, name, cost);
         document.getElementById("itemTargetPrice").value = pat.ideal.toFixed(2);
         document.getElementById("itemMinPrice").value = pat.min.toFixed(2);
       }
@@ -5309,11 +5380,22 @@
           const label = PATTERN_LABELS[key] || key;
           html += '<div class="card-dark" data-pat-key="' + escapeHtml(key) + '">';
           html += '  <div style="font-weight:800; font-size:0.88rem; color:#fff; margin-bottom:8px;">' + escapeHtml(label) + '</div>';
-          html += '  <div class="grid-3">';
-          html += '    <div><label class="field-label" style="color:#93c5fd;">Máximo (€)</label><input type="number" step="0.01" min="0" data-pat-field="max" value="' + round2(p.max).toFixed(2) + '" /></div>';
-          html += '    <div><label class="field-label" style="color:#6ee7b7;">Ideal (€)</label><input type="number" step="0.01" min="0" data-pat-field="ideal" value="' + round2(p.ideal).toFixed(2) + '" /></div>';
-          html += '    <div><label class="field-label" style="color:#fcd34d;">Mínimo (€)</label><input type="number" step="0.01" min="0" data-pat-field="min" value="' + round2(p.min).toFixed(2) + '" /></div>';
-          html += '  </div>';
+          if (key === "Calcetines" || (p && p.mode === "cost_pct")) {
+            const maxPct = ((Number(p.maxPct != null ? p.maxPct : 0.75)) * 100).toFixed(0);
+            const idealPct = ((Number(p.idealPct != null ? p.idealPct : 0.50)) * 100).toFixed(0);
+            const minPct = ((Number(p.minPct != null ? p.minPct : 0.25)) * 100).toFixed(0);
+            html += '  <div class="grid-3">';
+            html += '    <div><label class="field-label" style="color:#93c5fd;">Máx % coste</label><input type="number" step="1" min="0" data-pat-pct="maxPct" value="' + maxPct + '" /></div>';
+            html += '    <div><label class="field-label" style="color:#6ee7b7;">Ideal % coste</label><input type="number" step="1" min="0" data-pat-pct="idealPct" value="' + idealPct + '" /></div>';
+            html += '    <div><label class="field-label" style="color:#fcd34d;">Mín % coste</label><input type="number" step="1" min="0" data-pat-pct="minPct" value="' + minPct + '" /></div>';
+            html += '  </div>';
+          } else {
+            html += '  <div class="grid-3">';
+            html += '    <div><label class="field-label" style="color:#93c5fd;">Máximo (€)</label><input type="number" step="0.01" min="0" data-pat-field="max" value="' + round2(p.max).toFixed(2) + '" /></div>';
+            html += '    <div><label class="field-label" style="color:#6ee7b7;">Ideal (€)</label><input type="number" step="0.01" min="0" data-pat-field="ideal" value="' + round2(p.ideal).toFixed(2) + '" /></div>';
+            html += '    <div><label class="field-label" style="color:#fcd34d;">Mínimo (€)</label><input type="number" step="0.01" min="0" data-pat-field="min" value="' + round2(p.min).toFixed(2) + '" /></div>';
+            html += '  </div>';
+          }
           html += '</div>';
         });
         html += '</div>';
@@ -5324,10 +5406,18 @@
         const next = {};
         document.querySelectorAll("#pricePatternsList [data-pat-key]").forEach(function (card) {
           const key = card.getAttribute("data-pat-key");
-          const maxVal = round2(parseFloat(card.querySelector('[data-pat-field="max"]').value) || 0);
-          const idealVal = round2(parseFloat(card.querySelector('[data-pat-field="ideal"]').value) || 0);
-          const minVal = round2(parseFloat(card.querySelector('[data-pat-field="min"]').value) || 0);
-          next[key] = { max: maxVal, ideal: idealVal, min: minVal };
+          const pctMaxEl = card.querySelector('[data-pat-pct="maxPct"]');
+          if (pctMaxEl) {
+            const maxPct = (parseFloat(pctMaxEl.value) || 0) / 100;
+            const idealPct = (parseFloat(card.querySelector('[data-pat-pct="idealPct"]').value) || 0) / 100;
+            const minPct = (parseFloat(card.querySelector('[data-pat-pct="minPct"]').value) || 0) / 100;
+            next[key] = { mode: "cost_pct", maxPct: maxPct, idealPct: idealPct, minPct: minPct };
+          } else {
+            const maxVal = round2(parseFloat(card.querySelector('[data-pat-field="max"]').value) || 0);
+            const idealVal = round2(parseFloat(card.querySelector('[data-pat-field="ideal"]').value) || 0);
+            const minVal = round2(parseFloat(card.querySelector('[data-pat-field="min"]').value) || 0);
+            next[key] = { max: maxVal, ideal: idealVal, min: minVal };
+          }
         });
         return next;
       }
@@ -5356,7 +5446,7 @@
         let count = 0;
         state.prendas = state.prendas.map(function (p) {
           if (p.sold || p.status === "Vendido") return p;
-          const pat = getPricePatternForItem(p.category, p.size, p.name);
+          const pat = getPricePatternForItem(p.category, p.size, p.name, p.cost);
           count++;
           return Object.assign({}, p, {
             targetPrice: pat.ideal,
@@ -5370,8 +5460,12 @@
         showToast("Precios actualizados en " + count + " prendas del Stock");
       });
 
-      document.getElementById("itemCategory").addEventListener("change", applyPatternToItemModalFields);
+      document.getElementById("itemCategory").addEventListener("change", function () {
+        syncItemSizeOptionsForCategory(document.getElementById("itemCategory").value);
+        applyPatternToItemModalFields();
+      });
       document.getElementById("itemSize").addEventListener("change", applyPatternToItemModalFields);
+      document.getElementById("itemCost").addEventListener("input", applyPatternToItemModalFields);
 
       /* ======================================================================
          RENDER PRINCIPAL
@@ -5395,9 +5489,11 @@
           {},
           state.patronesPrecio || {},
           {
+            "Camiseta futbol":   { max: 25, ideal: 20, min: 15 },
             "Conjunto Training": { max: 25, ideal: 25, min: 20 },
             "Chandal adulto":    { max: 45, ideal: 40, min: 35 },
-            "Chandal niño":      { max: 40, ideal: 35, min: 30 }
+            "Chandal infantil":  { max: 40, ideal: 35, min: 30 },
+            "Calcetines":        { mode: "cost_pct", maxPct: 0.75, idealPct: 0.50, minPct: 0.25 }
           }
         );
         let updated = 0;
@@ -5452,6 +5548,11 @@
         appId: ""
       };
 
+      let syncPushTimer = null;
+      function debounceCloudPush(fn, delay) {
+        if (syncPushTimer) clearTimeout(syncPushTimer);
+        syncPushTimer = setTimeout(fn, delay || 350);
+      }
       const RTDB_URL = FIREBASE_CONFIG.databaseURL.replace(/\/+$/, "") + "/sportflitState.json";
       let applyingRemote = false;
 
@@ -5599,7 +5700,8 @@
     function syncDefaultAmount() {
       if (typeof computePendingBalances === "function") {
         var pend = computePendingBalances();
-        var cur = pend[personSel.value] || 0;
+        var mapPend = (pend && pend.pendingByPerson) ? pend.pendingByPerson : (pend || {});
+          var cur = Number(mapPend[personSel.value]) || 0;
         if (modeSel.value === "set") {
           amtInp.value = cur.toFixed(2);
         } else {
